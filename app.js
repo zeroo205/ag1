@@ -1,15 +1,37 @@
 const STORAGE_KEY = "tonight_meal_inventory_v1";
+const CUSTOM_ICONS_KEY = "tonight_meal_custom_icons_v1";
 
-let inventory = loadInventory();
+let inventory = loadJson(STORAGE_KEY, []);
+let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
 let pendingCookRecipe = null;
 let categoryTouched = false;
 
-// 公仔圖示配對表（注意順序：特定關鍵字放前面）
+// 編輯中公仔狀態
+let currentCustomEmoji = "";
+let currentCustomImg = "";
+let iconManuallyChanged = false;
+let resetRequested = false;
+
+// 常用快選公仔列
+const PALETTE_EMOJIS = [
+  "🥚", "🥛", "🧀", "🧈", "🥩", "🍗", "🐟", "🍤", "🥟", "🍦",
+  "🍱", "🍚", "🍜", "🍝", "🍞", "🥫", "🍪", "🥣", "🍅", "🥬",
+  "🥦", "🥕", "🧅", "🧄", "🌽", "🍄", "🌶️", "🫘", "🫚", "🍎",
+  "🍊", "🍋", "🍌", "🧋", "🍵", "☕", "🧃", "🥤", "🍺", "🫙"
+];
+
+// 公仔圖示自動配對表（特定關鍵字放前面）
 const EMOJI_MAP = [
+  { keys: ["橙汁", "蘋果汁", "葡萄汁", "果汁"], emoji: "🧃" },
+  { keys: ["奶茶", "珍珠奶茶"], emoji: "🧋" },
+  { keys: ["檸檬茶", "綠茶", "紅茶", "烏龍茶", "烏龍", "茶"], emoji: "🍵" },
+  { keys: ["咖啡"], emoji: "☕" },
+  { keys: ["啤酒"], emoji: "🍺" },
+  { keys: ["可樂", "汽水", "梳打", "氣泡水", "飲料", "飲品", "礦泉水", "蒸餾水", "飲用水", "枝裝水"], emoji: "🥤" },
   { keys: ["雪糕", "冰淇淋", "雪條", "冰棒"], emoji: "🍦" },
   { keys: ["冷凍米飯", "冷凍飯", "飯糰", "炒飯"], emoji: "🍱" },
   { keys: ["意粉", "意大利粉", "通粉", "螺絲粉"], emoji: "🍝" },
-  { keys: ["麵包", "方包", "多士", "牛角包", "餐包"], emoji: "🍞" },
+  { keys: ["麵包", "方包", "多士", "牛角包", "餐包", "貝果"], emoji: "🍞" },
   { keys: ["罐頭"], emoji: "🥫" },
   { keys: ["餅乾", "曲奇"], emoji: "🍪" },
   { keys: ["麥片", "燕麥"], emoji: "🥣" },
@@ -38,12 +60,13 @@ const EMOJI_MAP = [
   { keys: ["薯仔", "馬鈴薯"], emoji: "🥔" },
   { keys: ["麵", "烏冬", "即食麵", "公仔麵"], emoji: "🍜" },
   { keys: ["飯", "白米", "米"], emoji: "🍚" },
-  { keys: ["豉油", "蠔油", "油", "醬", "鹽", "糖", "醋"], emoji: "🫙" }
+  { keys: ["豉油", "蠔油", "油", "醬", "鹽", "糖", "醋", "胡椒"], emoji: "🫙" }
 ];
 
-// 分類自動偵測關鍵字
+// 分類自動偵測關鍵字（注意先後次序）
 const FREEZER_KEYS = ["雪糕", "冰淇淋", "雪條", "冰棒", "冷凍", "急凍"];
-const DAIRY_KEYS = ["蛋", "奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油"];
+const DRINK_KEYS = ["果汁", "橙汁", "蘋果汁", "葡萄汁", "檸檬茶", "奶茶", "綠茶", "紅茶", "烏龍", "茶", "可樂", "汽水", "梳打", "氣泡水", "咖啡", "飲料", "飲品", "啤酒", "礦泉水", "蒸餾水", "飲用水", "枝裝水"];
+const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油"];
 const FRESH_KEYS = ["菜", "番茄", "蕃茄", "西蘭花", "蘿蔔", "洋蔥", "蒜", "蔥", "粟米", "菇", "菌", "木耳", "藥材", "紅棗", "枸杞", "黨參", "北芪", "蓮子", "百合", "薑", "辣椒", "椒", "蘋果", "橙", "檸檬", "蕉", "果", "梨", "提子", "士多啤梨"];
 const PANTRY_KEYS = ["麵包", "方包", "多士", "牛角包", "餐包", "貝果", "意粉", "意大利粉", "通粉", "螺絲粉", "即食麵", "公仔麵", "烏冬", "麵", "米粉", "粉絲", "白米", "糙米", "麥片", "燕麥", "餅乾", "曲奇", "乾糧", "罐頭"];
 const MEAT_KEYS = ["豬", "牛", "雞", "鴨", "魚", "蝦", "蟹", "肉", "排骨", "丸", "腸"];
@@ -51,29 +74,30 @@ const SEASON_KEYS = ["飯", "粉", "薯仔", "馬鈴薯", "豉油", "蠔油", "�
 
 function detectCategoryByName(name) {
   if (FREEZER_KEYS.some((k) => name.includes(k))) return "冷凍區";
+  if (DRINK_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
   if (DAIRY_KEYS.some((k) => name.includes(k))) return "蛋奶/豆腐";
   if (FRESH_KEYS.some((k) => name.includes(k))) return "蔬果/菌藥";
   if (PANTRY_KEYS.some((k) => name.includes(k)) || name === "米") return "室溫乾糧";
   if (MEAT_KEYS.some((k) => name.includes(k))) return "冷凍區";
-  if (SEASON_KEYS.some((k) => name.includes(k))) return "調味/澱粉";
+  if (SEASON_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
   return null;
 }
 
 function getShelfKey(item) {
   const cat = item.category;
-  if (cat === "調味/澱粉") return "season";
+  if (cat === "調味/澱粉/飲料" || cat === "調味/澱粉") return "season";
   if (cat === "蛋奶/豆腐") return "dairy";
   if (cat === "冷凍區" || cat === "冷凍肉類") return "freezer";
   if (cat === "蔬果/菌藥" || cat === "蔬果菇藥辣") return "fresh";
   if (cat === "室溫乾糧") return "pantry";
 
-  // 兼容更早期版本分類，自動歸位
+  // 兼容舊版資料自動歸位
   const detected = detectCategoryByName(item.name || "");
   if (detected === "冷凍區") return "freezer";
   if (detected === "蛋奶/豆腐") return "dairy";
   if (detected === "蔬果/菌藥") return "fresh";
   if (detected === "室溫乾糧") return "pantry";
-  if (detected === "調味/澱粉") return "season";
+  if (detected === "調味/澱粉/飲料") return "season";
 
   if (cat === "蔬菜") return "fresh";
   if (cat === "肉類/蛋白質") return "freezer";
@@ -85,10 +109,10 @@ function shelfKeyToCategory(shelfKey) {
   if (shelfKey === "freezer") return "冷凍區";
   if (shelfKey === "fresh") return "蔬果/菌藥";
   if (shelfKey === "pantry") return "室溫乾糧";
-  return "調味/澱粉";
+  return "調味/澱粉/飲料";
 }
 
-function getFoodEmoji(name, shelfKey) {
+function getBuiltInEmoji(name, shelfKey) {
   for (const row of EMOJI_MAP) {
     if (row.keys.some((k) => name.includes(k))) return row.emoji;
   }
@@ -99,17 +123,57 @@ function getFoodEmoji(name, shelfKey) {
   return "🫙";
 }
 
+function isSafeDataImage(src) {
+  return typeof src === "string" && src.startsWith("data:image/");
+}
+
+function resolveIcon(item) {
+  if (isSafeDataImage(item.customImg)) {
+    return { type: "img", value: item.customImg };
+  }
+  if (item.customEmoji) {
+    return { type: "emoji", value: item.customEmoji };
+  }
+  if (!item.useBuiltInIcon && item.name && customIcons[item.name]) {
+    const saved = customIcons[item.name];
+    if (typeof saved === "string") {
+      return { type: "emoji", value: saved };
+    }
+    if (saved && saved.type === "img" && isSafeDataImage(saved.value)) {
+      return saved;
+    }
+    if (saved && saved.type === "emoji" && saved.value) {
+      return saved;
+    }
+  }
+  return { type: "emoji", value: getBuiltInEmoji(item.name || "", getShelfKey(item)) };
+}
+
+function createIconNode(iconObj, imgClassName, emojiClassName) {
+  if (iconObj.type === "img") {
+    const img = document.createElement("img");
+    img.src = iconObj.value;
+    img.alt = "";
+    img.className = imgClassName;
+    return img;
+  }
+  const span = document.createElement("span");
+  span.className = emojiClassName;
+  span.textContent = iconObj.value;
+  return span;
+}
+
 // DOM
 const openAddBtn = document.getElementById("open-add-btn");
 const openRecommendBtn = document.getElementById("open-recommend-btn");
 const magnetDot = document.getElementById("magnet-dot");
 const memoSummary = document.getElementById("memo-summary");
 
+const shelfPantry = document.getElementById("shelf-pantry");
 const shelfSeason = document.getElementById("shelf-season");
 const shelfDairy = document.getElementById("shelf-dairy");
 const shelfFreezer = document.getElementById("shelf-freezer");
 const shelfFresh = document.getElementById("shelf-fresh");
-const shelfPantry = document.getElementById("shelf-pantry");
 
 // 彈窗 - 今晚推介
 const recommendModal = document.getElementById("recommend-modal");
@@ -122,6 +186,7 @@ const itemModalBackdrop = document.getElementById("item-modal-backdrop");
 const itemModalTitle = document.getElementById("item-modal-title");
 const itemForm = document.getElementById("item-form");
 const itemIdInput = document.getElementById("item-id");
+const presetSelect = document.getElementById("preset-select");
 const itemNameInput = document.getElementById("item-name");
 const itemCategoryInput = document.getElementById("item-category");
 const itemQtyInput = document.getElementById("item-qty");
@@ -130,6 +195,14 @@ const itemExpiryInput = document.getElementById("item-expiry");
 const deleteItemBtn = document.getElementById("delete-item-btn");
 const itemModalCancel = document.getElementById("item-modal-cancel");
 const itemSubmitBtn = document.getElementById("item-submit-btn");
+
+// 公仔編輯 DOM
+const iconPreview = document.getElementById("icon-preview");
+const itemEmojiInput = document.getElementById("item-emoji-input");
+const itemImgInput = document.getElementById("item-img-input");
+const resetIconBtn = document.getElementById("reset-icon-btn");
+const emojiPalette = document.getElementById("emoji-palette");
+const rememberIconChk = document.getElementById("remember-icon-chk");
 
 // 彈窗 - 確認煮餸
 const cookModal = document.getElementById("cook-modal");
@@ -146,6 +219,23 @@ const nutCarb = document.getElementById("nut-carb");
 const nutritionAdvice = document.getElementById("nutrition-advice");
 const toastEl = document.getElementById("toast");
 
+// 初始化快選公仔列
+PALETTE_EMOJIS.forEach((em) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "emoji-pick-btn";
+  b.textContent = em;
+  b.addEventListener("click", () => {
+    itemEmojiInput.value = em;
+    currentCustomEmoji = em;
+    currentCustomImg = "";
+    iconManuallyChanged = true;
+    resetRequested = false;
+    renderIconPreview();
+  });
+  emojiPalette.appendChild(b);
+});
+
 // 事件綁定
 openAddBtn.addEventListener("click", () => openItemModal(null));
 openRecommendBtn.addEventListener("click", openRecommendModal);
@@ -160,28 +250,78 @@ cookModalBackdrop.addEventListener("click", closeCookModal);
 cookModalCancel.addEventListener("click", closeCookModal);
 cookModalConfirm.addEventListener("click", confirmCook);
 
+presetSelect.addEventListener("change", () => {
+  const opt = presetSelect.options[presetSelect.selectedIndex];
+  if (!opt || !opt.value) return;
+  itemNameInput.value = opt.value;
+  if (opt.dataset.cat) itemCategoryInput.value = opt.dataset.cat;
+  if (opt.dataset.unit) itemUnitInput.value = opt.dataset.unit;
+  categoryTouched = true;
+  currentCustomEmoji = "";
+  currentCustomImg = "";
+  itemEmojiInput.value = "";
+  iconManuallyChanged = false;
+  resetRequested = false;
+  updateSubmitLabel();
+  renderIconPreview();
+});
+
 itemCategoryInput.addEventListener("change", () => {
   categoryTouched = true;
   updateSubmitLabel();
+  if (!iconManuallyChanged) renderIconPreview();
 });
 
 itemNameInput.addEventListener("input", () => {
-  if (categoryTouched || itemIdInput.value) return;
-  const guess = detectCategoryByName(itemNameInput.value.trim());
-  if (guess) {
-    itemCategoryInput.value = guess;
-    updateSubmitLabel();
+  if (!categoryTouched && !itemIdInput.value) {
+    const guess = detectCategoryByName(itemNameInput.value.trim());
+    if (guess) {
+      itemCategoryInput.value = guess;
+      updateSubmitLabel();
+    }
   }
+  if (!iconManuallyChanged) renderIconPreview();
 });
 
-document.querySelectorAll(".chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    itemNameInput.value = chip.dataset.name;
-    itemCategoryInput.value = chip.dataset.cat;
-    itemUnitInput.value = chip.dataset.unit;
-    categoryTouched = true;
-    updateSubmitLabel();
-  });
+itemEmojiInput.addEventListener("input", () => {
+  const val = itemEmojiInput.value.trim();
+  currentCustomEmoji = val;
+  if (val) {
+    currentCustomImg = "";
+    resetRequested = false;
+  }
+  iconManuallyChanged = true;
+  renderIconPreview();
+});
+
+itemImgInput.addEventListener("change", () => {
+  const file = itemImgInput.files && itemImgInput.files[0];
+  if (!file) return;
+  compressImageToDataUrl(file, 96, 0.78)
+    .then((dataUrl) => {
+      currentCustomImg = dataUrl;
+      currentCustomEmoji = "";
+      itemEmojiInput.value = "";
+      iconManuallyChanged = true;
+      resetRequested = false;
+      renderIconPreview();
+      showToast("已載入自定圖片！");
+    })
+    .catch(() => {
+      showToast("圖片讀取失敗，請換另一張相試下");
+    })
+    .finally(() => {
+      itemImgInput.value = "";
+    });
+});
+
+resetIconBtn.addEventListener("click", () => {
+  currentCustomEmoji = "";
+  currentCustomImg = "";
+  itemEmojiInput.value = "";
+  iconManuallyChanged = true;
+  resetRequested = true;
+  renderIconPreview();
 });
 
 itemForm.addEventListener("submit", (e) => {
@@ -194,42 +334,105 @@ itemForm.addEventListener("submit", (e) => {
   const expiry = itemExpiryInput.value;
   if (!name || isNaN(qty) || qty <= 0 || !expiry) return;
 
-  if (id) {
-    const idx = inventory.findIndex((x) => x.id === id);
-    if (idx > -1) inventory[idx] = { ...inventory[idx], name, category, qty, unit, expiry };
-    showToast(`已更新「${name}」`);
-  } else {
-    inventory.push({ id: Date.now().toString(), name, category, qty, unit, expiry });
-    const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
-    showToast(`已將「${name}」放入${place}！`);
+  const iconFields = {
+    customEmoji: currentCustomEmoji,
+    customImg: currentCustomImg,
+    useBuiltInIcon: resetRequested
+  };
+
+  if (rememberIconChk.checked) {
+    if (isSafeDataImage(currentCustomImg)) {
+      customIcons[name] = { type: "img", value: currentCustomImg };
+    } else if (currentCustomEmoji) {
+      customIcons[name] = { type: "emoji", value: currentCustomEmoji };
+    } else if (resetRequested) {
+      delete customIcons[name];
+    }
+    saveJson(CUSTOM_ICONS_KEY, customIcons, "自定圖片太多，儲存空間已滿，請刪除部分舊圖片");
   }
 
-  saveInventory();
-  closeItemModal();
-  renderFridge();
+  let savedOk = false;
+  if (id) {
+    const idx = inventory.findIndex((x) => x.id === id);
+    if (idx > -1) {
+      const prev = inventory[idx];
+      inventory[idx] = { ...prev, name, category, qty, unit, expiry, ...iconFields };
+      savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+      if (savedOk) showToast(`已更新「${name}」`);
+      else inventory[idx] = prev;
+    }
+  } else {
+    const newItem = { id: Date.now().toString(), name, category, qty, unit, expiry, ...iconFields };
+    inventory.push(newItem);
+    savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+    if (savedOk) {
+      const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
+      showToast(`已將「${name}」放入${place}！`);
+    } else {
+      inventory.pop();
+    }
+  }
+
+  if (savedOk) {
+    closeItemModal();
+    renderFridge();
+  }
 });
 
 deleteItemBtn.addEventListener("click", () => {
   const id = itemIdInput.value;
   if (!id) return;
   inventory = inventory.filter((x) => x.id !== id);
-  saveInventory();
+  saveJson(STORAGE_KEY, inventory);
   closeItemModal();
   renderFridge();
   showToast("已從庫存拎走");
 });
 
-function loadInventory() {
+function loadJson(key, fallback) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
-function saveInventory() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
+function saveJson(key, data, quotaMsg) {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+    return true;
+  } catch {
+    showToast(quotaMsg || "儲存失敗：瀏覽器空間不足");
+    return false;
+  }
+}
+
+function compressImageToDataUrl(file, maxSize, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = maxSize;
+        canvas.height = maxSize;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, maxSize, maxSize);
+        // 置中裁切正方形貼紙效果
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function toLocalDateStr(dateObj) {
@@ -262,6 +465,19 @@ function updateSubmitLabel() {
   }
 }
 
+function renderIconPreview() {
+  const draftItem = {
+    name: itemNameInput.value.trim(),
+    category: itemCategoryInput.value,
+    customEmoji: currentCustomEmoji,
+    customImg: currentCustomImg,
+    useBuiltInIcon: resetRequested
+  };
+  const iconObj = resolveIcon(draftItem);
+  iconPreview.innerHTML = "";
+  iconPreview.appendChild(createIconNode(iconObj, "", ""));
+}
+
 function openRecommendModal() {
   renderRecommendations();
   recommendModal.classList.remove("hidden");
@@ -273,6 +489,9 @@ function closeRecommendModal() {
 
 function openItemModal(item) {
   categoryTouched = false;
+  presetSelect.value = "";
+  rememberIconChk.checked = false;
+
   if (item) {
     itemModalTitle.textContent = `編輯「${item.name}」`;
     itemIdInput.value = item.id;
@@ -283,6 +502,12 @@ function openItemModal(item) {
     itemExpiryInput.value = item.expiry;
     deleteItemBtn.classList.remove("hidden");
     categoryTouched = true;
+
+    currentCustomEmoji = item.customEmoji || "";
+    currentCustomImg = item.customImg || "";
+    itemEmojiInput.value = currentCustomEmoji;
+    resetRequested = Boolean(item.useBuiltInIcon);
+    iconManuallyChanged = Boolean(currentCustomEmoji || currentCustomImg || resetRequested);
   } else {
     itemModalTitle.textContent = "📝 記錄買咗嘅餸";
     itemIdInput.value = "";
@@ -292,8 +517,16 @@ function openItemModal(item) {
     itemUnitInput.value = "份";
     itemExpiryInput.value = defaultExpiryStr();
     deleteItemBtn.classList.add("hidden");
+
+    currentCustomEmoji = "";
+    currentCustomImg = "";
+    itemEmojiInput.value = "";
+    resetRequested = false;
+    iconManuallyChanged = false;
   }
+
   updateSubmitLabel();
+  renderIconPreview();
   itemModal.classList.remove("hidden");
 }
 
@@ -315,29 +548,33 @@ function renderFridge() {
 
   magnetDot.classList.toggle("hidden", urgentCount === 0);
 
+  shelfPantry.innerHTML = "";
   shelfSeason.innerHTML = "";
   shelfDairy.innerHTML = "";
   shelfFreezer.innerHTML = "";
   shelfFresh.innerHTML = "";
-  shelfPantry.innerHTML = "";
 
-  const groups = { season: [], dairy: [], freezer: [], fresh: [], pantry: [] };
+  const groups = { pantry: [], season: [], dairy: [], freezer: [], fresh: [] };
   sorted.forEach((item) => {
     groups[getShelfKey(item)].push(item);
   });
 
-  fillShelf(shelfSeason, groups.season, "season");
-  fillShelf(shelfDairy, groups.dairy, "dairy");
-  fillShelf(shelfFreezer, groups.freezer, "freezer");
-  fillShelf(shelfFresh, groups.fresh, "fresh");
-  fillShelf(shelfPantry, groups.pantry, "pantry");
+  fillShelf(shelfPantry, groups.pantry);
+  fillShelf(shelfSeason, groups.season);
+  fillShelf(shelfDairy, groups.dairy);
+  fillShelf(shelfFreezer, groups.freezer);
+  fillShelf(shelfFresh, groups.fresh);
 }
 
-function fillShelf(container, items, shelfKey) {
+function fillShelf(container, items) {
   if (items.length === 0) {
-    container.innerHTML = `<div class="shelf-empty">空空如也</div>`;
+    const empty = document.createElement("div");
+    empty.className = "shelf-empty";
+    empty.textContent = "空空如也";
+    container.appendChild(empty);
     return;
   }
+
   items.forEach((item) => {
     const days = daysUntil(item.expiry);
     let cls = "";
@@ -347,11 +584,20 @@ function fillShelf(container, items, shelfKey) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `food-sprite ${cls}`;
-    btn.innerHTML = `
-      <span class="food-qty">×${item.qty}</span>
-      <span class="food-emoji">${getFoodEmoji(item.name, shelfKey)}</span>
-      <div class="food-name">${escapeHtml(item.name)}</div>
-    `;
+
+    const qtyBadge = document.createElement("span");
+    qtyBadge.className = "food-qty";
+    qtyBadge.textContent = `×${item.qty}`;
+    btn.appendChild(qtyBadge);
+
+    const iconNode = createIconNode(resolveIcon(item), "food-custom-img", "food-emoji");
+    btn.appendChild(iconNode);
+
+    const nameEl = document.createElement("div");
+    nameEl.className = "food-name";
+    nameEl.textContent = item.name;
+    btn.appendChild(nameEl);
+
     btn.addEventListener("click", () => openItemModal(item));
     container.appendChild(btn);
   });
@@ -457,12 +703,24 @@ function openCookModal(evaluatedItem) {
   pendingCookRecipe = evaluatedItem;
   cookModalTitle.textContent = `確認煮「${evaluatedItem.recipe.name}」？`;
   cookDeductList.innerHTML = "";
+
   evaluatedItem.have.forEach((h) => {
     const after = Math.max(0, h.matched.qty - h.qty);
     const li = document.createElement("li");
-    li.innerHTML = `<span>${getFoodEmoji(h.matched.name, getShelfKey(h.matched))} ${escapeHtml(h.matched.name)}</span><span>${h.matched.qty} → ${after} ${escapeHtml(h.matched.unit || "份")}</span>`;
+
+    const left = document.createElement("span");
+    left.className = "deduct-item-left";
+    left.appendChild(createIconNode(resolveIcon(h.matched), "mini-icon-img", ""));
+    left.appendChild(document.createTextNode(" " + h.matched.name));
+
+    const right = document.createElement("span");
+    right.textContent = `${h.matched.qty} → ${after} ${h.matched.unit || "份"}`;
+
+    li.appendChild(left);
+    li.appendChild(right);
     cookDeductList.appendChild(li);
   });
+
   cookModal.classList.remove("hidden");
 }
 
@@ -481,7 +739,7 @@ function confirmCook() {
       else inventory[idx].qty = nextQty;
     }
   });
-  saveInventory();
+  saveJson(STORAGE_KEY, inventory);
   const cookedName = pendingCookRecipe.recipe.name;
   closeCookModal();
   renderFridge();
