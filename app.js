@@ -3,13 +3,60 @@ const STORAGE_KEY = "tonight_meal_inventory_v1";
 let inventory = loadInventory();
 let pendingCookRecipe = null;
 
+// 公仔圖示配對表
+const EMOJI_MAP = [
+  { keys: ["蛋", "雞蛋"], emoji: "🥚" },
+  { keys: ["雞", "雞肉", "雞翼"], emoji: "🍗" },
+  { keys: ["豬", "豬肉", "肉碎", "排骨"], emoji: "🥩" },
+  { keys: ["牛", "牛肉"], emoji: "🥩" },
+  { keys: ["魚", "三文魚", "蝦"], emoji: "🐟" },
+  { keys: ["番茄", "蕃茄"], emoji: "🍅" },
+  { keys: ["菜心", "生菜", "菠菜", "椰菜", "菜"], emoji: "🥬" },
+  { keys: ["西蘭花"], emoji: "🥦" },
+  { keys: ["紅蘿蔔", "蘿蔔"], emoji: "🥕" },
+  { keys: ["洋蔥"], emoji: "🧅" },
+  { keys: ["蒜"], emoji: "🧄" },
+  { keys: ["冬菇", "菇"], emoji: "🍄" },
+  { keys: ["薯仔", "馬鈴薯"], emoji: "🥔" },
+  { keys: ["豆腐"], emoji: "🧈" },
+  { keys: ["奶", "牛奶", "乳酪"], emoji: "🥛" },
+  { keys: ["飯", "米"], emoji: "🍚" },
+  { keys: ["麵", "意粉", "烏冬"], emoji: "🍜" },
+  { keys: ["麵包"], emoji: "🍞" }
+];
+
+function getFoodEmoji(name, category) {
+  for (const row of EMOJI_MAP) {
+    if (row.keys.some((k) => name.includes(k))) return row.emoji;
+  }
+  if (category === "肉類/蛋白質") return "🥩";
+  if (category === "蔬菜") return "🥬";
+  if (category === "澱粉") return "🍚";
+  return "🍱";
+}
+
 // DOM
+const fridge = document.getElementById("fridge");
+const fridgeDoor = document.getElementById("fridge-door");
+const closeFridgeBtn = document.getElementById("close-fridge-btn");
+const openAddBtn = document.getElementById("open-add-btn");
+const doorCount = document.getElementById("door-count");
+const doorAlert = document.getElementById("door-alert");
+
+const shelfProtein = document.getElementById("shelf-protein");
+const shelfDairy = document.getElementById("shelf-dairy");
+const shelfVeg = document.getElementById("shelf-veg");
+
 const tabs = document.querySelectorAll(".tab-btn");
 const panels = {
-  inventory: document.getElementById("tab-inventory"),
+  fridge: document.getElementById("tab-fridge"),
   recommend: document.getElementById("tab-recommend")
 };
 
+// 彈窗 - 新增/編輯
+const itemModal = document.getElementById("item-modal");
+const itemModalBackdrop = document.getElementById("item-modal-backdrop");
+const itemModalTitle = document.getElementById("item-modal-title");
 const itemForm = document.getElementById("item-form");
 const itemIdInput = document.getElementById("item-id");
 const itemNameInput = document.getElementById("item-name");
@@ -17,28 +64,44 @@ const itemCategoryInput = document.getElementById("item-category");
 const itemQtyInput = document.getElementById("item-qty");
 const itemUnitInput = document.getElementById("item-unit");
 const itemExpiryInput = document.getElementById("item-expiry");
-const formTitle = document.getElementById("form-title");
-const submitBtn = document.getElementById("submit-btn");
-const cancelEditBtn = document.getElementById("cancel-edit-btn");
-const inventoryList = document.getElementById("inventory-list");
-const inventoryCount = document.getElementById("inventory-count");
+const deleteItemBtn = document.getElementById("delete-item-btn");
+const itemModalCancel = document.getElementById("item-modal-cancel");
+const itemSubmitBtn = document.getElementById("item-submit-btn");
+
+// 彈窗 - 確認煮餸
+const cookModal = document.getElementById("cook-modal");
+const cookModalBackdrop = document.getElementById("cook-modal-backdrop");
+const cookModalTitle = document.getElementById("cook-modal-title");
+const cookDeductList = document.getElementById("cook-deduct-list");
+const cookModalCancel = document.getElementById("cook-modal-cancel");
+const cookModalConfirm = document.getElementById("cook-modal-confirm");
 
 const recipeList = document.getElementById("recipe-list");
 const nutProtein = document.getElementById("nut-protein");
 const nutVeg = document.getElementById("nut-veg");
 const nutCarb = document.getElementById("nut-carb");
 const nutritionAdvice = document.getElementById("nutrition-advice");
-
-const cookModal = document.getElementById("cook-modal");
-const modalBackdrop = document.getElementById("modal-backdrop");
-const modalTitle = document.getElementById("modal-title");
-const modalDeductList = document.getElementById("modal-deduct-list");
-const modalCancel = document.getElementById("modal-cancel");
-const modalConfirm = document.getElementById("modal-confirm");
 const toastEl = document.getElementById("toast");
 
-// 初始化預設到期日為 3 日後
-setDefaultExpiry();
+// 事件綁定
+fridgeDoor.addEventListener("click", () => fridge.classList.add("open"));
+closeFridgeBtn.addEventListener("click", () => fridge.classList.remove("open"));
+openAddBtn.addEventListener("click", () => openItemModal(null));
+
+itemModalBackdrop.addEventListener("click", closeItemModal);
+itemModalCancel.addEventListener("click", closeItemModal);
+
+cookModalBackdrop.addEventListener("click", closeCookModal);
+cookModalCancel.addEventListener("click", closeCookModal);
+cookModalConfirm.addEventListener("click", confirmCook);
+
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    itemNameInput.value = chip.dataset.name;
+    itemCategoryInput.value = chip.dataset.cat;
+    itemUnitInput.value = chip.dataset.unit;
+  });
+});
 
 tabs.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -59,36 +122,32 @@ itemForm.addEventListener("submit", (e) => {
   const qty = parseFloat(itemQtyInput.value);
   const unit = itemUnitInput.value.trim() || "份";
   const expiry = itemExpiryInput.value;
-
   if (!name || isNaN(qty) || qty <= 0 || !expiry) return;
 
   if (id) {
     const idx = inventory.findIndex((x) => x.id === id);
-    if (idx > -1) {
-      inventory[idx] = { ...inventory[idx], name, category, qty, unit, expiry };
-    }
-    showToast("已更新食材");
+    if (idx > -1) inventory[idx] = { ...inventory[idx], name, category, qty, unit, expiry };
+    showToast(`已更新「${name}」`);
   } else {
-    inventory.push({
-      id: Date.now().toString(),
-      name,
-      category,
-      qty,
-      unit,
-      expiry
-    });
-    showToast("已加入庫存");
+    inventory.push({ id: Date.now().toString(), name, category, qty, unit, expiry });
+    showToast(`已將「${name}」放入雪櫃！`);
+    fridge.classList.add("open");
   }
 
   saveInventory();
-  resetForm();
-  renderInventory();
+  closeItemModal();
+  renderFridge();
 });
 
-cancelEditBtn.addEventListener("click", resetForm);
-modalBackdrop.addEventListener("click", closeModal);
-modalCancel.addEventListener("click", closeModal);
-modalConfirm.addEventListener("click", confirmCook);
+deleteItemBtn.addEventListener("click", () => {
+  const id = itemIdInput.value;
+  if (!id) return;
+  inventory = inventory.filter((x) => x.id !== id);
+  saveInventory();
+  closeItemModal();
+  renderFridge();
+  showToast("已從雪櫃拎走");
+});
 
 function loadInventory() {
   try {
@@ -103,22 +162,10 @@ function saveInventory() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
 }
 
-function setDefaultExpiry() {
+function defaultExpiryStr() {
   const d = new Date();
-  d.setDate(d.getDate() + 3);
-  itemExpiryInput.value = d.toISOString().split("T")[0];
-}
-
-function resetForm() {
-  itemIdInput.value = "";
-  itemNameInput.value = "";
-  itemCategoryInput.value = "肉類/蛋白質";
-  itemQtyInput.value = "1";
-  itemUnitInput.value = "份";
-  setDefaultExpiry();
-  formTitle.textContent = "新增買咗嘅餸";
-  submitBtn.textContent = "加入庫存";
-  cancelEditBtn.classList.add("hidden");
+  d.setDate(d.getDate() + 4);
+  return d.toISOString().split("T")[0];
 }
 
 function daysUntil(dateStr) {
@@ -128,76 +175,79 @@ function daysUntil(dateStr) {
   return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
 }
 
-function renderInventory() {
-  const sorted = [...inventory].sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
-  inventoryCount.textContent = `${sorted.length} 項`;
+function openItemModal(item) {
+  if (item) {
+    itemModalTitle.textContent = `編輯「${item.name}」`;
+    itemIdInput.value = item.id;
+    itemNameInput.value = item.name;
+    itemCategoryInput.value = item.category;
+    itemQtyInput.value = item.qty;
+    itemUnitInput.value = item.unit || "份";
+    itemExpiryInput.value = item.expiry;
+    itemSubmitBtn.textContent = "儲存修改";
+    deleteItemBtn.classList.remove("hidden");
+  } else {
+    itemModalTitle.textContent = "🛍️ 記錄買咗嘅餸";
+    itemIdInput.value = "";
+    itemNameInput.value = "";
+    itemCategoryInput.value = "肉類/蛋白質";
+    itemQtyInput.value = "1";
+    itemUnitInput.value = "份";
+    itemExpiryInput.value = defaultExpiryStr();
+    itemSubmitBtn.textContent = "放入雪櫃";
+    deleteItemBtn.classList.add("hidden");
+  }
+  itemModal.classList.remove("hidden");
+}
 
-  if (sorted.length === 0) {
-    inventoryList.innerHTML = `<div class="empty-state">仲未有食材紀錄，先新增買咗嘅餸啦！</div>`;
+function closeItemModal() {
+  itemModal.classList.add("hidden");
+}
+
+function renderFridge() {
+  const sorted = [...inventory].sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+  doorCount.textContent = `${sorted.length} 樣食材`;
+
+  const urgentCount = sorted.filter((i) => daysUntil(i.expiry) <= 3).length;
+  doorAlert.textContent = urgentCount > 0 ? `⚠️ 有 ${urgentCount} 樣快到期／已過期` : "全部新鮮・輕按開門";
+
+  shelfProtein.innerHTML = "";
+  shelfDairy.innerHTML = "";
+  shelfVeg.innerHTML = "";
+
+  const groups = { protein: [], dairy: [], veg: [] };
+  sorted.forEach((item) => {
+    if (item.category === "肉類/蛋白質") groups.protein.push(item);
+    else if (item.category === "蔬菜" || item.category === "澱粉") groups.veg.push(item);
+    else groups.dairy.push(item);
+  });
+
+  fillShelf(shelfProtein, groups.protein);
+  fillShelf(shelfDairy, groups.dairy);
+  fillShelf(shelfVeg, groups.veg);
+}
+
+function fillShelf(container, items) {
+  if (items.length === 0) {
+    container.innerHTML = `<div class="shelf-empty">空空如也</div>`;
     return;
   }
-
-  inventoryList.innerHTML = "";
-  sorted.forEach((item) => {
+  items.forEach((item) => {
     const days = daysUntil(item.expiry);
-    let statusClass = "";
-    let tagClass = "tag-ok";
-    let tagText = `仲有 ${days} 日`;
+    let cls = "";
+    if (days <= 0) cls = "expired";
+    else if (days <= 3) cls = "soon";
 
-    if (days < 0) {
-      statusClass = "expired";
-      tagClass = "tag-danger";
-      tagText = `已過期 ${Math.abs(days)} 日`;
-    } else if (days === 0) {
-      statusClass = "expired";
-      tagClass = "tag-danger";
-      tagText = "今日到期";
-    } else if (days <= 3) {
-      statusClass = "expiring-soon";
-      tagClass = "tag-warn";
-      tagText = `快到期（${days} 日內）`;
-    }
-
-    const row = document.createElement("div");
-    row.className = `inv-item ${statusClass}`;
-    row.innerHTML = `
-      <div class="inv-info">
-        <h3>${escapeHtml(item.name)}</h3>
-        <div class="inv-meta">${escapeHtml(item.category)}・${item.qty} ${escapeHtml(item.unit)}・到期：${item.expiry}</div>
-        <span class="expiry-tag ${tagClass}">${tagText}</span>
-      </div>
-      <div class="inv-actions">
-        <button class="btn btn-secondary btn-sm" data-edit="${item.id}">編輯</button>
-        <button class="btn btn-danger btn-sm" data-del="${item.id}">刪除</button>
-      </div>
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `food-sprite ${cls}`;
+    btn.innerHTML = `
+      <span class="food-qty">×${item.qty}</span>
+      <span class="food-emoji">${getFoodEmoji(item.name, item.category)}</span>
+      <div class="food-name">${escapeHtml(item.name)}</div>
     `;
-    inventoryList.appendChild(row);
-  });
-
-  inventoryList.querySelectorAll("[data-edit]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = inventory.find((x) => x.id === btn.dataset.edit);
-      if (!target) return;
-      itemIdInput.value = target.id;
-      itemNameInput.value = target.name;
-      itemCategoryInput.value = target.category;
-      itemQtyInput.value = target.qty;
-      itemUnitInput.value = target.unit || "份";
-      itemExpiryInput.value = target.expiry;
-      formTitle.textContent = "編輯食材";
-      submitBtn.textContent = "儲存修改";
-      cancelEditBtn.classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-  });
-
-  inventoryList.querySelectorAll("[data-del]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      inventory = inventory.filter((x) => x.id !== btn.dataset.del);
-      saveInventory();
-      renderInventory();
-      showToast("已刪除食材");
-    });
+    btn.addEventListener("click", () => openItemModal(item));
+    container.appendChild(btn);
   });
 }
 
@@ -231,7 +281,6 @@ function renderRecommendations() {
   const recipes = window.RECIPES || [];
   const evaluated = recipes.map(evaluateRecipe).sort((a, b) => b.score - a.score);
 
-  // 營養均衡檢查（以頭 2 道有現有食材嘅菜式／現有庫存分析）
   const topWithItems = evaluated.filter((x) => x.have.length > 0).slice(0, 2);
   const covered = new Set();
   topWithItems.forEach((x) => x.recipe.nutrition.forEach((n) => covered.add(n)));
@@ -246,9 +295,9 @@ function renderRecommendations() {
   if (!covered.has("澱粉")) lacking.push("澱粉（白飯/麵/薯仔）");
 
   if (topWithItems.length === 0) {
-    nutritionAdvice.textContent = "先喺「食材庫存」加入買咗嘅餸，我就會幫你配搭營養均衡晚餐。";
+    nutritionAdvice.textContent = "先喺雪櫃右上角撳 ＋ 放入買咗嘅餸，就會自動幫你配搭均衡晚餐！";
   } else if (lacking.length === 0) {
-    nutritionAdvice.textContent = "好均衡！優先推介嘅菜式已經齊晒蛋白質、蔬菜同澱粉。";
+    nutritionAdvice.textContent = "好均衡！優先推介菜式齊晒蛋白質、蔬菜同澱粉。";
   } else {
     nutritionAdvice.textContent = `建議配埋：${lacking.join("、")}，咁今晚就更加均衡！`;
   }
@@ -300,18 +349,18 @@ function updateNutBox(el, isOk) {
 
 function openCookModal(evaluatedItem) {
   pendingCookRecipe = evaluatedItem;
-  modalTitle.textContent = `確認煮「${evaluatedItem.recipe.name}」？`;
-  modalDeductList.innerHTML = "";
+  cookModalTitle.textContent = `確認煮「${evaluatedItem.recipe.name}」？`;
+  cookDeductList.innerHTML = "";
   evaluatedItem.have.forEach((h) => {
     const after = Math.max(0, h.matched.qty - h.qty);
     const li = document.createElement("li");
-    li.innerHTML = `<span>${escapeHtml(h.matched.name)}</span><span>${h.matched.qty} → ${after} ${escapeHtml(h.matched.unit || "份")}</span>`;
-    modalDeductList.appendChild(li);
+    li.innerHTML = `<span>${getFoodEmoji(h.matched.name, h.matched.category)} ${escapeHtml(h.matched.name)}</span><span>${h.matched.qty} → ${after} ${escapeHtml(h.matched.unit || "份")}</span>`;
+    cookDeductList.appendChild(li);
   });
   cookModal.classList.remove("hidden");
 }
 
-function closeModal() {
+function closeCookModal() {
   pendingCookRecipe = null;
   cookModal.classList.add("hidden");
 }
@@ -322,19 +371,16 @@ function confirmCook() {
     const idx = inventory.findIndex((i) => i.id === h.matched.id);
     if (idx > -1) {
       const nextQty = inventory[idx].qty - h.qty;
-      if (nextQty <= 0) {
-        inventory.splice(idx, 1);
-      } else {
-        inventory[idx].qty = nextQty;
-      }
+      if (nextQty <= 0) inventory.splice(idx, 1);
+      else inventory[idx].qty = nextQty;
     }
   });
   saveInventory();
   const cookedName = pendingCookRecipe.recipe.name;
-  closeModal();
-  renderInventory();
+  closeCookModal();
+  renderFridge();
   renderRecommendations();
-  showToast(`已確認煮「${cookedName}」，庫存已自動扣除！`);
+  showToast(`已煮好「${cookedName}」，雪櫃庫存已扣減！`);
 }
 
 function showToast(msg) {
@@ -353,4 +399,4 @@ function escapeHtml(str) {
 }
 
 // 首次載入
-renderInventory();
+renderFridge();
