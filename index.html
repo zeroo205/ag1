@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>今晚食乜餸・小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <main class="container">
@@ -19,13 +19,13 @@
       <div class="fridge">
         <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或改公仔</div>
 
-        <!-- 第一格：調味／澱粉／飲料 -->
+        <!-- 調味／澱粉／飲料 -->
         <div class="shelf shelf-season">
           <div class="shelf-label">調味／澱粉／飲料</div>
           <div class="shelf-items" id="shelf-season"></div>
         </div>
 
-        <!-- 第二格：蛋奶／豆腐 -->
+        <!-- 蛋奶／豆腐 -->
         <div class="shelf shelf-dairy">
           <div class="shelf-label">蛋奶／豆腐</div>
           <div class="shelf-items" id="shelf-dairy"></div>
@@ -47,13 +47,13 @@
           </button>
         </div>
 
-        <!-- 第三格：冷凍（肉類／米飯／雪糕） -->
+        <!-- 冷凍（肉類／米飯／雪糕） -->
         <div class="shelf shelf-freezer">
           <div class="shelf-label">冷凍：肉類／米飯／雪糕</div>
           <div class="shelf-items" id="shelf-freezer"></div>
         </div>
 
-        <!-- 第四格：蔬果/菌藥 -->
+        <!-- 蔬果/菌藥 -->
         <div class="shelf shelf-fresh drawer">
           <div class="shelf-label">蔬果/菌藥</div>
           <div class="shelf-items" id="shelf-fresh"></div>
@@ -69,7 +69,7 @@
     </div>
   </main>
 
-  <!-- 今晚推介彈窗（由右邊冰箱貼打開） -->
+  <!-- 今晚推介彈窗 -->
   <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
     <div class="modal-backdrop" id="recommend-modal-backdrop"></div>
     <div class="modal-box modal-tall">
@@ -114,54 +114,15 @@
       <form id="item-form" class="item-form">
         <input type="hidden" id="item-id" />
 
-        <!-- Preset 常用食材下拉選單 -->
+        <!-- Preset 常用食材下拉選單 + 管理按鈕 -->
         <div class="form-row">
           <label for="preset-select">快選常用食材（可選）</label>
-          <select id="preset-select">
-            <option value="">-- 揀一個常用食材自動填表 --</option>
-            <optgroup label="調味／澱粉／飲料">
-              <option value="豉油" data-cat="調味/澱粉/飲料" data-unit="支">🫙 豉油</option>
-              <option value="蠔油" data-cat="調味/澱粉/飲料" data-unit="支">🫙 蠔油</option>
-              <option value="綠茶" data-cat="調味/澱粉/飲料" data-unit="支">🍵 綠茶</option>
-              <option value="檸檬茶" data-cat="調味/澱粉/飲料" data-unit="包">🍵 檸檬茶</option>
-              <option value="咖啡" data-cat="調味/澱粉/飲料" data-unit="罐">☕ 咖啡</option>
-              <option value="果汁" data-cat="調味/澱粉/飲料" data-unit="盒">🧃 果汁</option>
-              <option value="汽水" data-cat="調味/澱粉/飲料" data-unit="罐">🥤 汽水</option>
-              <option value="奶茶" data-cat="調味/澱粉/飲料" data-unit="杯">🧋 奶茶</option>
-              <option value="白飯" data-cat="調味/澱粉/飲料" data-unit="碗">🍚 白飯</option>
-            </optgroup>
-            <optgroup label="蛋奶／豆腐">
-              <option value="雞蛋" data-cat="蛋奶/豆腐" data-unit="盒">🥚 雞蛋</option>
-              <option value="牛奶" data-cat="蛋奶/豆腐" data-unit="盒">🥛 牛奶</option>
-              <option value="豆腐" data-cat="蛋奶/豆腐" data-unit="盒">🧈 豆腐</option>
-              <option value="芝士" data-cat="蛋奶/豆腐" data-unit="包">🧀 芝士</option>
-              <option value="乳酪" data-cat="蛋奶/豆腐" data-unit="杯">🥛 乳酪</option>
-            </optgroup>
-            <optgroup label="冷凍：肉類／米飯／雪糕">
-              <option value="豬肉" data-cat="冷凍區" data-unit="份">🥩 豬肉</option>
-              <option value="雞肉" data-cat="冷凍區" data-unit="份">🍗 雞肉</option>
-              <option value="牛肉" data-cat="冷凍區" data-unit="份">🥩 牛肉</option>
-              <option value="魚" data-cat="冷凍區" data-unit="份">🐟 魚</option>
-              <option value="冷凍米飯" data-cat="冷凍區" data-unit="盒">🍱 冷凍米飯</option>
-              <option value="雪糕" data-cat="冷凍區" data-unit="杯">🍦 雪糕</option>
-            </optgroup>
-            <optgroup label="蔬果/菌藥">
-              <option value="菜心" data-cat="蔬果/菌藥" data-unit="份">🥬 菜心</option>
-              <option value="番茄" data-cat="蔬果/菌藥" data-unit="個">🍅 番茄</option>
-              <option value="西蘭花" data-cat="蔬果/菌藥" data-unit="個">🥦 西蘭花</option>
-              <option value="冬菇" data-cat="蔬果/菌藥" data-unit="份">🍄 冬菇</option>
-              <option value="紅棗" data-cat="蔬果/菌藥" data-unit="包">🫘 紅棗</option>
-              <option value="辣椒" data-cat="蔬果/菌藥" data-unit="份">🌶️ 辣椒</option>
-              <option value="蘋果" data-cat="蔬果/菌藥" data-unit="個">🍎 蘋果</option>
-            </optgroup>
-            <optgroup label="室溫：麵包／意粉／乾糧">
-              <option value="麵包" data-cat="室溫乾糧" data-unit="袋">🍞 麵包</option>
-              <option value="意粉" data-cat="室溫乾糧" data-unit="包">🍝 意粉</option>
-              <option value="即食麵" data-cat="室溫乾糧" data-unit="包">🍜 即食麵</option>
-              <option value="麥片" data-cat="室溫乾糧" data-unit="盒">🥣 麥片</option>
-              <option value="罐頭" data-cat="室溫乾糧" data-unit="罐">🥫 罐頭</option>
-            </optgroup>
-          </select>
+          <div class="preset-row">
+            <select id="preset-select">
+              <option value="">-- 揀常用食材 --</option>
+            </select>
+            <button type="button" class="btn-manage" id="manage-presets-btn">管理</button>
+          </div>
         </div>
 
         <div class="form-row">
@@ -227,6 +188,57 @@
     </div>
   </div>
 
+  <!-- 管理常用食材彈窗 -->
+  <div id="preset-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
+    <div class="modal-backdrop" id="preset-modal-backdrop"></div>
+    <div class="modal-box modal-tall" id="preset-modal-box">
+      <div class="modal-header-sticky">
+        <h2 id="preset-modal-title">⚙️ 管理常用食材</h2>
+        <button type="button" class="icon-close-btn" id="preset-modal-close" aria-label="關閉">✕</button>
+      </div>
+
+      <form id="preset-form" class="preset-edit-card">
+        <input type="hidden" id="preset-edit-index" />
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="preset-name">名稱</label>
+            <input type="text" id="preset-name" placeholder="例如：三文魚" required />
+          </div>
+          <div class="form-row">
+            <label for="preset-emoji">指定公仔（可留空）</label>
+            <input type="text" id="preset-emoji" maxlength="16" placeholder="例如：🍣" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="preset-cat">擺放位置</label>
+            <select id="preset-cat">
+              <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
+              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
+              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">蔬果/菌藥</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="preset-unit">預設單位</label>
+            <input type="text" id="preset-unit" value="份" placeholder="盒 / 袋 / 包" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="preset-cancel-edit-btn">取消編輯</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="preset-save-btn">新增常用</button>
+        </div>
+      </form>
+
+      <div id="preset-manager-list" class="preset-manager-list"></div>
+
+      <div class="preset-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="preset-reset-defaults-btn">恢復預設清單</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 確認煮餸彈窗 -->
   <div id="cook-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cook-modal-title">
     <div class="modal-backdrop" id="cook-modal-backdrop"></div>
@@ -243,7 +255,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="recipes.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="recipes.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
