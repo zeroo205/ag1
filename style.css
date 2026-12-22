@@ -1017,6 +1017,18 @@ input[type="text"], input[type="number"], input[type="date"], input[type="url"],
   flex-shrink: 0;
 }
 
+.badge-today {
+  background: var(--danger-bg);
+  color: #b91c1c;
+}
+
+.recipe-card.due-today,
+.recipe-card.ai-recipe-card.due-today {
+  border-color: #f87171;
+  background: #fff5f5;
+}
+
+
 .recipe-card.ai-recipe-card.urgent {
   border-color: #fbbf24;
   background: #fffdf5;
