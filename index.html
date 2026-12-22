@@ -4,75 +4,83 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>今晚食乜餸・小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
-  <header class="app-header">
-    <h1>🍳 今晚食乜餸</h1>
-    <p class="subtitle">打開即睇庫存・按 Memo 紙記新餸</p>
-  </header>
-
-  <nav class="tabs" role="tablist">
-    <button class="tab-btn active" data-tab="fridge" role="tab">🧊 我個雪櫃</button>
-    <button class="tab-btn" data-tab="recommend" role="tab">🍽️ 今晚推介</button>
-  </nav>
-
   <main class="container">
-    <!-- 分頁 1：免開門 4 格雪櫃 -->
-    <section id="tab-fridge" class="tab-panel active">
-      <div class="fridge-stage">
-        <div class="fridge">
-          <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或刪除</div>
+    <!-- 免開門 4 格遊戲化雪櫃 -->
+    <section class="fridge-stage" aria-label="我個雪櫃">
+      <div class="fridge">
+        <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或刪除</div>
 
-          <!-- 第 1 格：調味／澱粉 -->
-          <div class="shelf shelf-season">
-            <div class="shelf-label">1. 調味／澱粉</div>
-            <div class="shelf-items" id="shelf-season"></div>
-          </div>
-
-          <!-- 第 2 格：蛋奶／豆腐 -->
-          <div class="shelf shelf-dairy">
-            <div class="shelf-label">2. 蛋奶／豆腐</div>
-            <div class="shelf-items" id="shelf-dairy"></div>
-          </div>
-
-          <!-- 中間 Memo 紙（取代 + 號） -->
-          <div class="memo-divider">
-            <button type="button" class="memo-pad" id="open-add-btn" aria-label="按 Memo 紙記錄買咗嘅餸">
-              <span class="memo-tape" aria-hidden="true"></span>
-              <span class="memo-title">📝 買餸 Memo 紙</span>
-              <span class="memo-summary" id="memo-summary">0 樣食材・全部新鮮</span>
-              <span class="memo-cta">輕按呢張紙記新餸</span>
-            </button>
-          </div>
-
-          <!-- 第 3 格：冷凍肉類 -->
-          <div class="shelf shelf-meat">
-            <div class="shelf-label">3. 冷凍肉類</div>
-            <div class="shelf-items" id="shelf-meat"></div>
-          </div>
-
-          <!-- 第 4 格：蔬果菇藥辣 -->
-          <div class="shelf shelf-fresh drawer">
-            <div class="shelf-label">4. 蔬果／菌藥</div>
-            <div class="shelf-items" id="shelf-fresh"></div>
-            <div class="drawer-handle" aria-hidden="true"></div>
-          </div>
+        <!-- 第 1 格：調味／澱粉 -->
+        <div class="shelf shelf-season">
+          <div class="shelf-label">1. 調味／澱粉</div>
+          <div class="shelf-items" id="shelf-season"></div>
         </div>
-      </div>
 
-      <div class="legend">
-        <span><i class="dot dot-ok"></i> 新鮮</span>
-        <span><i class="dot dot-warn"></i> 3日內快到期（輕震）</span>
-        <span><i class="dot dot-danger"></i> 已過期（閃紅）</span>
+        <!-- 第 2 格：蛋奶／豆腐 -->
+        <div class="shelf shelf-dairy">
+          <div class="shelf-label">2. 蛋奶／豆腐</div>
+          <div class="shelf-items" id="shelf-dairy"></div>
+        </div>
+
+        <!-- 中間腰線：左 Memo 紙（新增）+ 右 冰箱貼（今晚推介） -->
+        <div class="memo-divider">
+          <button type="button" class="memo-pad" id="open-add-btn" aria-label="按 Memo 紙記錄買咗嘅餸">
+            <span class="memo-tape" aria-hidden="true"></span>
+            <span class="memo-title">📝 買餸 Memo</span>
+            <span class="memo-summary" id="memo-summary">0 樣食材・全部新鮮</span>
+            <span class="memo-cta">輕按記新餸</span>
+          </button>
+
+          <button type="button" class="magnet-btn" id="open-recommend-btn" aria-label="打開今晚推介">
+            <span class="magnet-dot hidden" id="magnet-dot" aria-hidden="true"></span>
+            <span class="magnet-icon">🍽️</span>
+            <span class="magnet-text">今晚推介</span>
+          </button>
+        </div>
+
+        <!-- 第 3 格：冷凍（肉類／米飯／雪糕） -->
+        <div class="shelf shelf-freezer">
+          <div class="shelf-label">3. 冷凍：肉類／米飯／雪糕</div>
+          <div class="shelf-items" id="shelf-freezer"></div>
+        </div>
+
+        <!-- 第 4 格：蔬果/菌藥 -->
+        <div class="shelf shelf-fresh drawer">
+          <div class="shelf-label">4. 蔬果/菌藥</div>
+          <div class="shelf-items" id="shelf-fresh"></div>
+          <div class="drawer-handle" aria-hidden="true"></div>
+        </div>
       </div>
     </section>
 
-    <!-- 分頁 2：今晚推介 -->
-    <section id="tab-recommend" class="tab-panel">
-      <div class="card nutrition-card">
-        <h2>🥗 今日營養均衡檢查</h2>
-        <p class="hint">按你現有優先推介菜式分析：</p>
+    <!-- 雪櫃外：室溫儲物櫃（唔擺落雪櫃嘅庫存） -->
+    <section class="pantry-box" aria-label="室溫儲物櫃">
+      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
+      <div class="shelf-items" id="shelf-pantry"></div>
+    </section>
+
+    <div class="legend">
+      <span><i class="dot dot-ok"></i> 新鮮</span>
+      <span><i class="dot dot-warn"></i> 3日內快到期（輕震）</span>
+      <span><i class="dot dot-danger"></i> 已過期（閃紅）</span>
+    </div>
+  </main>
+
+  <!-- 今晚推介彈窗（由右邊冰箱貼打開） -->
+  <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
+    <div class="modal-backdrop" id="recommend-modal-backdrop"></div>
+    <div class="modal-box modal-tall">
+      <div class="modal-header-sticky">
+        <h2 id="recommend-modal-title">🍽️ 今晚推介</h2>
+        <button type="button" class="icon-close-btn" id="recommend-modal-close" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="nutrition-panel">
+        <h3>🥗 今日營養均衡檢查</h3>
+        <p class="hint">按你現有優先推介菜式分析（包括雪櫃同室溫庫存）：</p>
         <div class="nutrition-bars">
           <div class="nut-item" id="nut-protein">
             <span class="nut-label">蛋白質</span>
@@ -90,47 +98,46 @@
         <p id="nutrition-advice" class="advice-text"></p>
       </div>
 
-      <div class="card">
-        <div class="section-header">
-          <h2>今晚煮乜好</h2>
-          <span class="badge badge-accent">優先清快到期</span>
-        </div>
-        <div id="recipe-list" class="recipe-list"></div>
+      <div class="section-header">
+        <h3>今晚煮乜好</h3>
+        <span class="badge badge-accent">優先清快到期</span>
       </div>
-    </section>
-  </main>
+      <div id="recipe-list" class="recipe-list"></div>
+    </div>
+  </div>
 
   <!-- 新增 / 編輯食材彈窗 -->
-  <div id="item-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="item-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
     <div class="modal-backdrop" id="item-modal-backdrop"></div>
     <div class="modal-box">
       <h3 id="item-modal-title">📝 記錄買咗嘅餸</h3>
       <form id="item-form" class="item-form">
         <input type="hidden" id="item-id" />
         <div class="form-row">
-          <label for="item-name">食材名稱（自動配公仔同層架）</label>
-          <input type="text" id="item-name" placeholder="例如：雞蛋、豬肉、冬菇、紅棗、辣椒" required />
+          <label for="item-name">食材名稱（自動配公仔同擺放位置）</label>
+          <input type="text" id="item-name" placeholder="例如：麵包、意粉、雪糕、冷凍米飯、雞蛋" required />
         </div>
         <div class="quick-chips" id="quick-chips">
           <button type="button" class="chip" data-name="豉油" data-cat="調味/澱粉" data-unit="支">🫙 豉油</button>
-          <button type="button" class="chip" data-name="白飯" data-cat="調味/澱粉" data-unit="碗">🍚 白飯</button>
           <button type="button" class="chip" data-name="雞蛋" data-cat="蛋奶/豆腐" data-unit="盒">🥚 雞蛋</button>
-          <button type="button" class="chip" data-name="牛奶" data-cat="蛋奶/豆腐" data-unit="盒">🥛 牛奶</button>
           <button type="button" class="chip" data-name="豆腐" data-cat="蛋奶/豆腐" data-unit="盒">🧈 豆腐</button>
-          <button type="button" class="chip" data-name="豬肉" data-cat="冷凍肉類" data-unit="份">🥩 豬肉</button>
-          <button type="button" class="chip" data-name="菜心" data-cat="蔬果菇藥辣" data-unit="份">🥬 菜心</button>
-          <button type="button" class="chip" data-name="冬菇" data-cat="蔬果菇藥辣" data-unit="份">🍄 冬菇</button>
-          <button type="button" class="chip" data-name="紅棗" data-cat="蔬果菇藥辣" data-unit="包">🫘 紅棗</button>
-          <button type="button" class="chip" data-name="辣椒" data-cat="蔬果菇藥辣" data-unit="份">🌶️ 辣椒</button>
+          <button type="button" class="chip" data-name="豬肉" data-cat="冷凍區" data-unit="份">🥩 豬肉</button>
+          <button type="button" class="chip" data-name="冷凍米飯" data-cat="冷凍區" data-unit="盒">🍱 冷凍米飯</button>
+          <button type="button" class="chip" data-name="雪糕" data-cat="冷凍區" data-unit="杯">🍦 雪糕</button>
+          <button type="button" class="chip" data-name="菜心" data-cat="蔬果/菌藥" data-unit="份">🥬 菜心</button>
+          <button type="button" class="chip" data-name="冬菇" data-cat="蔬果/菌藥" data-unit="份">🍄 冬菇</button>
+          <button type="button" class="chip" data-name="麵包" data-cat="室溫乾糧" data-unit="袋">🍞 麵包</button>
+          <button type="button" class="chip" data-name="意粉" data-cat="室溫乾糧" data-unit="包">🍝 意粉</button>
         </div>
         <div class="form-grid-2">
           <div class="form-row">
-            <label for="item-category">擺放層架</label>
+            <label for="item-category">擺放位置</label>
             <select id="item-category">
               <option value="調味/澱粉">1. 調味／澱粉</option>
               <option value="蛋奶/豆腐">2. 蛋奶／豆腐</option>
-              <option value="冷凍肉類">3. 冷凍肉類</option>
-              <option value="蔬果菇藥辣">4. 蔬果菇藥辣</option>
+              <option value="冷凍區">3. 冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">4. 蔬果/菌藥</option>
+              <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
             </select>
           </div>
           <div class="form-row">
@@ -141,7 +148,7 @@
         <div class="form-grid-2">
           <div class="form-row">
             <label for="item-unit">單位</label>
-            <input type="text" id="item-unit" value="份" placeholder="盒 / 份 / 包 / 支" />
+            <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 杯" />
           </div>
           <div class="form-row">
             <label for="item-expiry">到期日</label>
@@ -158,11 +165,11 @@
   </div>
 
   <!-- 確認煮餸彈窗 -->
-  <div id="cook-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="cook-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cook-modal-title">
     <div class="modal-backdrop" id="cook-modal-backdrop"></div>
     <div class="modal-box">
       <h3 id="cook-modal-title">確認煮呢味？</h3>
-      <p class="modal-desc">確認後會自動從雪櫃扣除以下現有食材：</p>
+      <p class="modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
       <ul id="cook-deduct-list" class="deduct-list"></ul>
       <div class="modal-actions">
         <button class="btn btn-secondary" id="cook-modal-cancel">取消</button>
@@ -173,7 +180,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="recipes.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="recipes.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
