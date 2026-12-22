@@ -1,8 +1,53 @@
 const STORAGE_KEY = "tonight_meal_inventory_v1";
 const CUSTOM_ICONS_KEY = "tonight_meal_custom_icons_v1";
+const PRESETS_KEY = "tonight_meal_presets_v1";
+
+const CAT_ORDER = [
+  { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
+  { key: "調味/澱粉/飲料", label: "調味／澱粉／飲料" },
+  { key: "蛋奶/豆腐", label: "蛋奶／豆腐" },
+  { key: "冷凍區", label: "冷凍：肉類／米飯／雪糕" },
+  { key: "蔬果/菌藥", label: "蔬果/菌藥" }
+];
+
+const DEFAULT_PRESETS = [
+  { name: "豉油", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
+  { name: "蠔油", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
+  { name: "綠茶", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
+  { name: "檸檬茶", cat: "調味/澱粉/飲料", unit: "包", emoji: "" },
+  { name: "咖啡", cat: "調味/澱粉/飲料", unit: "罐", emoji: "" },
+  { name: "果汁", cat: "調味/澱粉/飲料", unit: "盒", emoji: "" },
+  { name: "汽水", cat: "調味/澱粉/飲料", unit: "罐", emoji: "" },
+  { name: "奶茶", cat: "調味/澱粉/飲料", unit: "杯", emoji: "" },
+  { name: "白飯", cat: "調味/澱粉/飲料", unit: "碗", emoji: "" },
+  { name: "雞蛋", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
+  { name: "牛奶", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
+  { name: "豆腐", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
+  { name: "芝士", cat: "蛋奶/豆腐", unit: "包", emoji: "" },
+  { name: "乳酪", cat: "蛋奶/豆腐", unit: "杯", emoji: "" },
+  { name: "豬肉", cat: "冷凍區", unit: "份", emoji: "" },
+  { name: "雞肉", cat: "冷凍區", unit: "份", emoji: "" },
+  { name: "牛肉", cat: "冷凍區", unit: "份", emoji: "" },
+  { name: "魚", cat: "冷凍區", unit: "份", emoji: "" },
+  { name: "冷凍米飯", cat: "冷凍區", unit: "盒", emoji: "" },
+  { name: "雪糕", cat: "冷凍區", unit: "杯", emoji: "" },
+  { name: "菜心", cat: "蔬果/菌藥", unit: "份", emoji: "" },
+  { name: "番茄", cat: "蔬果/菌藥", unit: "個", emoji: "" },
+  { name: "西蘭花", cat: "蔬果/菌藥", unit: "個", emoji: "" },
+  { name: "冬菇", cat: "蔬果/菌藥", unit: "份", emoji: "" },
+  { name: "紅棗", cat: "蔬果/菌藥", unit: "包", emoji: "" },
+  { name: "辣椒", cat: "蔬果/菌藥", unit: "份", emoji: "" },
+  { name: "蘋果", cat: "蔬果/菌藥", unit: "個", emoji: "" },
+  { name: "麵包", cat: "室溫乾糧", unit: "袋", emoji: "" },
+  { name: "意粉", cat: "室溫乾糧", unit: "包", emoji: "" },
+  { name: "即食麵", cat: "室溫乾糧", unit: "包", emoji: "" },
+  { name: "麥片", cat: "室溫乾糧", unit: "盒", emoji: "" },
+  { name: "罐頭", cat: "室溫乾糧", unit: "罐", emoji: "" }
+];
 
 let inventory = loadJson(STORAGE_KEY, []);
 let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
+let presets = loadPresets();
 let pendingCookRecipe = null;
 let categoryTouched = false;
 
@@ -63,7 +108,7 @@ const EMOJI_MAP = [
   { keys: ["豉油", "蠔油", "油", "醬", "鹽", "糖", "醋", "胡椒"], emoji: "🫙" }
 ];
 
-// 分類自動偵測關鍵字（注意先後次序）
+// 分類自動偵測關鍵字
 const FREEZER_KEYS = ["雪糕", "冰淇淋", "雪條", "冰棒", "冷凍", "急凍"];
 const DRINK_KEYS = ["果汁", "橙汁", "蘋果汁", "葡萄汁", "檸檬茶", "奶茶", "綠茶", "紅茶", "烏龍", "茶", "可樂", "汽水", "梳打", "氣泡水", "咖啡", "飲料", "飲品", "啤酒", "礦泉水", "蒸餾水", "飲用水", "枝裝水"];
 const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油"];
@@ -91,7 +136,6 @@ function getShelfKey(item) {
   if (cat === "蔬果/菌藥" || cat === "蔬果菇藥辣") return "fresh";
   if (cat === "室溫乾糧") return "pantry";
 
-  // 兼容舊版資料自動歸位
   const detected = detectCategoryByName(item.name || "");
   if (detected === "冷凍區") return "freezer";
   if (detected === "蛋奶/豆腐") return "dairy";
@@ -136,17 +180,19 @@ function resolveIcon(item) {
   }
   if (!item.useBuiltInIcon && item.name && customIcons[item.name]) {
     const saved = customIcons[item.name];
-    if (typeof saved === "string") {
-      return { type: "emoji", value: saved };
-    }
-    if (saved && saved.type === "img" && isSafeDataImage(saved.value)) {
-      return saved;
-    }
-    if (saved && saved.type === "emoji" && saved.value) {
-      return saved;
-    }
+    if (typeof saved === "string") return { type: "emoji", value: saved };
+    if (saved && saved.type === "img" && isSafeDataImage(saved.value)) return saved;
+    if (saved && saved.type === "emoji" && saved.value) return saved;
   }
   return { type: "emoji", value: getBuiltInEmoji(item.name || "", getShelfKey(item)) };
+}
+
+function resolvePresetOptionEmoji(preset) {
+  if (preset.emoji) return preset.emoji;
+  const saved = customIcons[preset.name];
+  if (typeof saved === "string") return saved;
+  if (saved && saved.type === "emoji" && saved.value) return saved.value;
+  return getBuiltInEmoji(preset.name || "", getShelfKey({ name: preset.name, category: preset.cat }));
 }
 
 function createIconNode(iconObj, imgClassName, emojiClassName) {
@@ -187,6 +233,7 @@ const itemModalTitle = document.getElementById("item-modal-title");
 const itemForm = document.getElementById("item-form");
 const itemIdInput = document.getElementById("item-id");
 const presetSelect = document.getElementById("preset-select");
+const managePresetsBtn = document.getElementById("manage-presets-btn");
 const itemNameInput = document.getElementById("item-name");
 const itemCategoryInput = document.getElementById("item-category");
 const itemQtyInput = document.getElementById("item-qty");
@@ -203,6 +250,22 @@ const itemImgInput = document.getElementById("item-img-input");
 const resetIconBtn = document.getElementById("reset-icon-btn");
 const emojiPalette = document.getElementById("emoji-palette");
 const rememberIconChk = document.getElementById("remember-icon-chk");
+
+// 彈窗 - 管理常用食材
+const presetModal = document.getElementById("preset-modal");
+const presetModalBox = document.getElementById("preset-modal-box");
+const presetModalBackdrop = document.getElementById("preset-modal-backdrop");
+const presetModalClose = document.getElementById("preset-modal-close");
+const presetForm = document.getElementById("preset-form");
+const presetEditIndexInput = document.getElementById("preset-edit-index");
+const presetNameInput = document.getElementById("preset-name");
+const presetEmojiInput = document.getElementById("preset-emoji");
+const presetCatInput = document.getElementById("preset-cat");
+const presetUnitInput = document.getElementById("preset-unit");
+const presetSaveBtn = document.getElementById("preset-save-btn");
+const presetCancelEditBtn = document.getElementById("preset-cancel-edit-btn");
+const presetManagerList = document.getElementById("preset-manager-list");
+const presetResetDefaultsBtn = document.getElementById("preset-reset-defaults-btn");
 
 // 彈窗 - 確認煮餸
 const cookModal = document.getElementById("cook-modal");
@@ -246,24 +309,70 @@ recommendModalClose.addEventListener("click", closeRecommendModal);
 itemModalBackdrop.addEventListener("click", closeItemModal);
 itemModalCancel.addEventListener("click", closeItemModal);
 
+managePresetsBtn.addEventListener("click", openPresetModal);
+presetModalBackdrop.addEventListener("click", closePresetModal);
+presetModalClose.addEventListener("click", closePresetModal);
+presetCancelEditBtn.addEventListener("click", resetPresetForm);
+
 cookModalBackdrop.addEventListener("click", closeCookModal);
 cookModalCancel.addEventListener("click", closeCookModal);
 cookModalConfirm.addEventListener("click", confirmCook);
 
 presetSelect.addEventListener("change", () => {
-  const opt = presetSelect.options[presetSelect.selectedIndex];
-  if (!opt || !opt.value) return;
-  itemNameInput.value = opt.value;
-  if (opt.dataset.cat) itemCategoryInput.value = opt.dataset.cat;
-  if (opt.dataset.unit) itemUnitInput.value = opt.dataset.unit;
+  const val = presetSelect.value;
+  if (val === "") return;
+  const preset = presets[Number(val)];
+  if (!preset) return;
+  itemNameInput.value = preset.name;
+  itemCategoryInput.value = preset.cat;
+  itemUnitInput.value = preset.unit || "份";
   categoryTouched = true;
-  currentCustomEmoji = "";
   currentCustomImg = "";
-  itemEmojiInput.value = "";
-  iconManuallyChanged = false;
-  resetRequested = false;
+  if (preset.emoji) {
+    currentCustomEmoji = preset.emoji;
+    itemEmojiInput.value = preset.emoji;
+    iconManuallyChanged = true;
+    resetRequested = false;
+  } else {
+    currentCustomEmoji = "";
+    itemEmojiInput.value = "";
+    iconManuallyChanged = false;
+    resetRequested = false;
+  }
   updateSubmitLabel();
   renderIconPreview();
+});
+
+presetForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = presetNameInput.value.trim();
+  const cat = presetCatInput.value;
+  const unit = presetUnitInput.value.trim() || "份";
+  const emoji = presetEmojiInput.value.trim();
+  if (!name) return;
+
+  const editIdx = presetEditIndexInput.value;
+  if (editIdx !== "") {
+    presets[Number(editIdx)] = { name, cat, unit, emoji };
+    showToast(`已更新常用「${name}」`);
+  } else {
+    presets.push({ name, cat, unit, emoji });
+    showToast(`已新增常用「${name}」`);
+  }
+  saveJson(PRESETS_KEY, presets);
+  renderPresetOptions();
+  renderPresetManagerList();
+  resetPresetForm();
+});
+
+presetResetDefaultsBtn.addEventListener("click", () => {
+  if (!confirm("確定恢復預設常用食材清單？（唔會影響你雪櫃入面嘅庫存）")) return;
+  presets = DEFAULT_PRESETS.map((p) => ({ ...p }));
+  saveJson(PRESETS_KEY, presets);
+  renderPresetOptions();
+  renderPresetManagerList();
+  resetPresetForm();
+  showToast("已恢復預設常用食材清單");
 });
 
 itemCategoryInput.addEventListener("change", () => {
@@ -349,6 +458,7 @@ itemForm.addEventListener("submit", (e) => {
       delete customIcons[name];
     }
     saveJson(CUSTOM_ICONS_KEY, customIcons, "自定圖片太多，儲存空間已滿，請刪除部分舊圖片");
+    renderPresetOptions();
   }
 
   let savedOk = false;
@@ -398,6 +508,17 @@ function loadJson(key, fallback) {
   }
 }
 
+function loadPresets() {
+  try {
+    const raw = localStorage.getItem(PRESETS_KEY);
+    if (raw === null) return DEFAULT_PRESETS.map((p) => ({ ...p }));
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_PRESETS.map((p) => ({ ...p }));
+  } catch {
+    return DEFAULT_PRESETS.map((p) => ({ ...p }));
+  }
+}
+
 function saveJson(key, data, quotaMsg) {
   try {
     localStorage.setItem(key, JSON.stringify(data));
@@ -422,7 +543,6 @@ function compressImageToDataUrl(file, maxSize, quality) {
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, maxSize, maxSize);
-        // 置中裁切正方形貼紙效果
         const side = Math.min(img.width, img.height);
         const sx = (img.width - side) / 2;
         const sy = (img.height - side) / 2;
@@ -432,6 +552,130 @@ function compressImageToDataUrl(file, maxSize, quality) {
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  });
+}
+
+function renderPresetOptions() {
+  presetSelect.innerHTML = "";
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "-- 揀常用食材 --";
+  presetSelect.appendChild(placeholder);
+
+  CAT_ORDER.forEach((group) => {
+    const matches = [];
+    presets.forEach((p, idx) => {
+      if (p.cat === group.key) matches.push({ p, idx });
+    });
+    if (matches.length === 0) return;
+
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = group.label;
+    matches.forEach(({ p, idx }) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.textContent = `${resolvePresetOptionEmoji(p)} ${p.name}`;
+      optgroup.appendChild(opt);
+    });
+    presetSelect.appendChild(optgroup);
+  });
+}
+
+function openPresetModal() {
+  resetPresetForm();
+  renderPresetManagerList();
+  presetModal.classList.remove("hidden");
+}
+
+function closePresetModal() {
+  presetModal.classList.add("hidden");
+}
+
+function resetPresetForm() {
+  presetEditIndexInput.value = "";
+  presetNameInput.value = "";
+  presetEmojiInput.value = "";
+  presetCatInput.value = "蔬果/菌藥";
+  presetUnitInput.value = "份";
+  presetSaveBtn.textContent = "新增常用";
+  presetCancelEditBtn.classList.add("hidden");
+}
+
+function renderPresetManagerList() {
+  presetManagerList.innerHTML = "";
+  if (presets.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "shelf-empty";
+    empty.textContent = "未有常用食材，喺上面新增或撳恢復預設啦！";
+    presetManagerList.appendChild(empty);
+    return;
+  }
+
+  presets.forEach((p, idx) => {
+    const row = document.createElement("div");
+    row.className = "preset-item-row";
+
+    const info = document.createElement("div");
+    info.className = "preset-item-info";
+
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "preset-item-icon";
+    const iconObj = p.emoji
+      ? { type: "emoji", value: p.emoji }
+      : resolveIcon({ name: p.name, category: p.cat });
+    iconWrap.appendChild(createIconNode(iconObj, "mini-icon-img", ""));
+    info.appendChild(iconWrap);
+
+    const textWrap = document.createElement("div");
+    textWrap.className = "preset-item-text";
+    const nameEl = document.createElement("div");
+    nameEl.className = "preset-item-name";
+    nameEl.textContent = p.name;
+    const metaEl = document.createElement("div");
+    metaEl.className = "preset-item-meta";
+    metaEl.textContent = `${p.cat}・${p.unit || "份"}`;
+    textWrap.appendChild(nameEl);
+    textWrap.appendChild(metaEl);
+    info.appendChild(textWrap);
+
+    const actions = document.createElement("div");
+    actions.className = "preset-item-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn btn-secondary btn-xs";
+    editBtn.textContent = "編輯";
+    editBtn.addEventListener("click", () => {
+      presetEditIndexInput.value = String(idx);
+      presetNameInput.value = p.name;
+      presetEmojiInput.value = p.emoji || "";
+      presetCatInput.value = p.cat;
+      presetUnitInput.value = p.unit || "份";
+      presetSaveBtn.textContent = "儲存修改";
+      presetCancelEditBtn.classList.remove("hidden");
+      presetModalBox.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-danger btn-xs";
+    delBtn.textContent = "刪除";
+    delBtn.addEventListener("click", () => {
+      const removedName = p.name;
+      presets.splice(idx, 1);
+      saveJson(PRESETS_KEY, presets);
+      resetPresetForm();
+      renderPresetOptions();
+      renderPresetManagerList();
+      showToast(`已刪除常用「${removedName}」`);
+    });
+
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+
+    row.appendChild(info);
+    row.appendChild(actions);
+    presetManagerList.appendChild(row);
   });
 }
 
@@ -763,4 +1007,5 @@ function escapeHtml(str) {
 }
 
 // 首次載入
+renderPresetOptions();
 renderFridge();
