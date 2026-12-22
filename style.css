@@ -494,6 +494,89 @@ input[type="text"], input[type="number"], input[type="date"], select {
 
 .btn-manage:active { transform: scale(0.96); }
 
+/* 重複同名食材選擇彈窗 */
+.dup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 10px 0 12px;
+}
+
+.dup-option-card {
+  background: #faf5ef;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.dup-option-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.dup-option-icon {
+  font-size: 1.45rem;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dup-option-icon img {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.dup-option-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.dup-option-meta {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.dup-option-note {
+  font-size: 0.76rem;
+  color: var(--mint-deep);
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+
+.dup-option-warn {
+  font-size: 0.74rem;
+  color: #b45309;
+  background: var(--warn-bg);
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin-bottom: 7px;
+  font-weight: 600;
+}
+
+.dup-merge-btn {
+  width: 100%;
+}
+
+.dup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-separate {
+  width: 100%;
+  background: #fff3e8;
+  color: #c2410c;
+  border: 2px solid #fdba74;
+}
+
 /* 常用食材管理視窗 */
 .preset-edit-card {
   background: #faf5ef;
@@ -535,9 +618,7 @@ input[type="text"], input[type="number"], input[type="date"], select {
   flex-shrink: 0;
 }
 
-.preset-item-text {
-  min-width: 0;
-}
+.preset-item-text { min-width: 0; }
 
 .preset-item-name {
   font-size: 0.88rem;
@@ -683,7 +764,7 @@ input[type="text"], input[type="number"], input[type="date"], select {
 .btn-sm { padding: 8px 12px; font-size: 0.82rem; }
 .btn-xs { padding: 5px 9px; font-size: 0.74rem; border-radius: 8px; }
 
-/* 彈窗層級：recommend(50) < item(60) < preset(65) < cook(70) < toast(100) */
+/* 彈窗層級：recommend(50) < item(60) < preset(65) < cook(70) < dup(75) < toast(100) */
 .modal {
   position: fixed;
   inset: 0;
@@ -696,6 +777,7 @@ input[type="text"], input[type="number"], input[type="date"], select {
 #item-modal { z-index: 60; }
 #preset-modal { z-index: 65; }
 #cook-modal { z-index: 70; }
+#dup-modal { z-index: 75; }
 
 .modal-backdrop { position: absolute; inset: 0; background: rgba(61, 53, 46, 0.45); }
 .modal-box {
