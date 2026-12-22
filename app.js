@@ -46,6 +46,13 @@ const DEFAULT_PRESETS = [
   { name: "罐頭", cat: "室溫乾糧", unit: "罐", emoji: "" }
 ];
 
+// 允許安全模糊配對嘅單字食材（避免「油」誤中「豉油」）
+const SAFE_SINGLE_CHAR_FOODS = new Set([
+  "蛋", "飯", "魚", "蝦", "肉", "菜", "雞", "豬", "牛", "鴨",
+  "薑", "蒜", "蔥", "菇", "椒", "麵", "米", "奶", "豆", "瓜",
+  "果", "梨", "橙", "蕉", "茶", "糖", "鹽", "醋", "酒"
+]);
+
 let inventory = loadJson(STORAGE_KEY, []);
 let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
 let presets = loadPresets();
@@ -123,6 +130,14 @@ const SEASON_KEYS = ["飯", "粉", "薯仔", "馬鈴薯", "豉油", "蠔油", "�
 
 function roundQty(num) {
   return Math.round(Number(num) * 100) / 100;
+}
+
+function normalizeFoodText(str) {
+  return String(str || "")
+    .trim()
+    .toLowerCase()
+    .replace(/蕃/g, "番")
+    .replace(/\s+/g, "");
 }
 
 function detectCategoryByName(name) {
@@ -628,6 +643,74 @@ function getSelectedAiPrefs() {
   return [...aiPrefChips.querySelectorAll(".ai-chip.active")].map((b) => b.dataset.pref);
 }
 
+// 強化 JSON 解析：就算 Worker 回傳 mode: "text" 或頭尾有雜訊／程式碼框／<think> 都一樣成功轉卡片
+function extractJsonRecipesFromString(rawText) {
+  if (typeof rawText !== "string") return null;
+  const cleaned = rawText
+    .replace(/^\uFEFF/, "")
+    .replace(/[\u200B-\u200D]/g, "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim()
+    .replace(/^\x60{3}(?:json)?\s*/i, "")
+    .replace(/\s*\x60{3}$/i, "")
+    .trim();
+
+  function tryParseObj(str) {
+    try {
+      const obj = JSON.parse(str);
+      if (obj && typeof obj === "object" && Array.isArray(obj.recipes)) {
+        return obj;
+      }
+      if (typeof obj === "string") {
+        const nested = JSON.parse(obj);
+        if (nested && typeof nested === "object" && Array.isArray(nested.recipes)) {
+          return nested;
+        }
+      }
+    } catch (err) {}
+    return null;
+  }
+
+  const direct = tryParseObj(cleaned);
+  if (direct) return direct;
+
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start > -1 && end > start) {
+    const sliced = cleaned.slice(start, end + 1);
+    const fromSlice = tryParseObj(sliced);
+    if (fromSlice) return fromSlice;
+
+    // 尾隨逗號容錯
+    const noTrailingComma = sliced.replace(/,\s*([}\]])/g, "$1");
+    const fromFixed = tryParseObj(noTrailingComma);
+    if (fromFixed) return fromFixed;
+  }
+  return null;
+}
+
+function parseAiRecipesPayload(data) {
+  if (!data) return null;
+  if (typeof data === "string") {
+    return extractJsonRecipesFromString(data);
+  }
+  if (data.data && typeof data.data === "object" && Array.isArray(data.data.recipes)) {
+    return data.data;
+  }
+  if (Array.isArray(data.recipes)) {
+    return data;
+  }
+  if (typeof data.data === "string") {
+    const parsedData = extractJsonRecipesFromString(data.data);
+    if (parsedData) return parsedData;
+  }
+  if (typeof data.raw === "string") {
+    const parsedRaw = extractJsonRecipesFromString(data.raw);
+    if (parsedRaw) return parsedRaw;
+  }
+  return null;
+}
+
 async function askAiForDinner() {
   if (!aiConfig.workerUrl) {
     showToast("先填好 Cloudflare Worker 網址！");
@@ -720,8 +803,8 @@ function renderAiResponse(data) {
     return;
   }
 
-  if (data.mode === "json" && data.data && Array.isArray(data.data.recipes)) {
-    const payload = data.data;
+  const payload = parseAiRecipesPayload(data);
+  if (payload && Array.isArray(payload.recipes)) {
     if (payload.summary) {
       const summaryEl = document.createElement("div");
       summaryEl.className = "ai-summary";
@@ -729,21 +812,72 @@ function renderAiResponse(data) {
       aiResultArea.appendChild(summaryEl);
     }
 
+    if (payload.recipes.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "ai-raw-text";
+      empty.textContent = "今次 AI 未有回傳菜式，請再撳一次試下！";
+      aiResultArea.appendChild(empty);
+      aiResultArea.classList.remove("hidden");
+      return;
+    }
+
     payload.recipes.forEach((r) => {
+      const rawUseList = Array.isArray(r.useIngredients) ? r.useIngredients.map(String) : [];
+      const rawMissList = Array.isArray(r.missing) ? r.missing.map(String) : [];
+
+      // 配對庫存中同名／相符項目，並計算快到期數量
+      const seenIds = new Set();
+      const matchedHave = [];
+      const unmatchedUse = [];
+      let expiringHits = 0;
+
+      rawUseList.forEach((ingName) => {
+        const matched = matchInventoryItem(ingName);
+        if (matched) {
+          if (!seenIds.has(matched.id)) {
+            seenIds.add(matched.id);
+            const days = daysUntil(matched.expiry);
+            if (Number.isFinite(days) && days <= 3) expiringHits++;
+            matchedHave.push({
+              name: matched.name,
+              qty: 1,
+              matched,
+              days
+            });
+          }
+        } else {
+          unmatchedUse.push(ingName);
+        }
+      });
+
+      const missList = [...new Set([...rawMissList, ...unmatchedUse].map((s) => s.trim()).filter(Boolean))];
+
       const card = document.createElement("div");
-      card.className = "recipe-card ai-recipe-card";
+      card.className = `recipe-card ai-recipe-card ${expiringHits > 0 ? "urgent" : ""}`;
 
       const top = document.createElement("div");
       top.className = "recipe-top";
+
       const title = document.createElement("h3");
       title.textContent = String(r.name || "AI 建議菜式");
       top.appendChild(title);
 
-      if (r.time) {
-        const timeBadge = document.createElement("span");
-        timeBadge.className = "badge ai-time-badge";
-        timeBadge.textContent = String(r.time);
-        top.appendChild(timeBadge);
+      if (expiringHits > 0 || r.time) {
+        const badgeGroup = document.createElement("div");
+        badgeGroup.className = "ai-badge-group";
+        if (expiringHits > 0) {
+          const urgentBadge = document.createElement("span");
+          urgentBadge.className = "badge badge-accent";
+          urgentBadge.textContent = `清快到期 x${expiringHits}`;
+          badgeGroup.appendChild(urgentBadge);
+        }
+        if (r.time) {
+          const timeBadge = document.createElement("span");
+          timeBadge.className = "badge ai-time-badge";
+          timeBadge.textContent = String(r.time);
+          badgeGroup.appendChild(timeBadge);
+        }
+        top.appendChild(badgeGroup);
       }
       card.appendChild(top);
 
@@ -759,23 +893,27 @@ function renderAiResponse(data) {
         card.appendChild(tags);
       }
 
-      const useList = Array.isArray(r.useIngredients) ? r.useIngredients.map(String) : [];
-      const missList = Array.isArray(r.missing) ? r.missing.map(String) : [];
+      const haveText = matchedHave.length
+        ? matchedHave.map((h) => `${h.name}${Number.isFinite(h.days) && h.days <= 3 ? "（快到期）" : ""}`).join("、")
+        : "未有相符庫存";
+      const missText = missList.length
+        ? missList.join("、")
+        : "齊料！可以直接煮";
 
       const haveLine = document.createElement("div");
       haveLine.className = "ing-group ing-have";
       const haveStrong = document.createElement("strong");
-      haveStrong.textContent = "用到雪櫃：";
+      haveStrong.textContent = "現有：";
       haveLine.appendChild(haveStrong);
-      haveLine.appendChild(document.createTextNode(useList.length ? useList.join("、") : "（無特別列出）"));
+      haveLine.appendChild(document.createTextNode(haveText));
       card.appendChild(haveLine);
 
       const missLine = document.createElement("div");
       missLine.className = "ing-group ing-miss";
       const missStrong = document.createElement("strong");
-      missStrong.textContent = "仲欠／配料：";
+      missStrong.textContent = "仲欠：";
       missLine.appendChild(missStrong);
-      missLine.appendChild(document.createTextNode(missList.length ? missList.join("、") : "齊料！可以直接煮"));
+      missLine.appendChild(document.createTextNode(missText));
       card.appendChild(missLine);
 
       if (Array.isArray(r.steps) && r.steps.length > 0) {
@@ -796,31 +934,16 @@ function renderAiResponse(data) {
         card.appendChild(tipEl);
       }
 
-      // 配對庫存中同名／相符項目，方便一鍵扣庫存
-      const seenIds = new Set();
-      const matchedHave = [];
-      useList.forEach((ingName) => {
-        const matched = matchInventoryItem(ingName);
-        if (matched && !seenIds.has(matched.id)) {
-          seenIds.add(matched.id);
-          matchedHave.push({
-            name: matched.name,
-            qty: 1,
-            matched,
-            days: daysUntil(matched.expiry)
-          });
-        }
-      });
-
       const cookBtn = document.createElement("button");
       cookBtn.type = "button";
       cookBtn.className = "btn btn-primary btn-sm";
       cookBtn.style.width = "100%";
       cookBtn.disabled = matchedHave.length === 0;
       cookBtn.textContent = matchedHave.length > 0
-        ? "跟呢個 AI 食譜煮（自動扣庫存）"
-        : "暫時配對唔到庫存項目";
+        ? "今晚就煮呢味（自動扣庫存）"
+        : "暫時冇對應食材可扣";
       cookBtn.addEventListener("click", () => {
+        if (matchedHave.length === 0) return;
         openCookModal({
           recipe: { name: String(r.name || "AI 建議菜式") },
           have: matchedHave,
@@ -834,7 +957,7 @@ function renderAiResponse(data) {
   } else {
     const rawBox = document.createElement("div");
     rawBox.className = "ai-raw-text";
-    rawBox.textContent = String(data.raw || "收到空內容");
+    rawBox.textContent = String((data && data.raw) || "收到空內容");
     aiResultArea.appendChild(rawBox);
   }
 
@@ -1375,11 +1498,26 @@ function fillShelf(container, items) {
 }
 
 function matchInventoryItem(keyword) {
-  const clean = String(keyword || "").trim();
+  const clean = normalizeFoodText(keyword);
   if (!clean) return null;
-  return inventory
-    .filter((i) => i.name.includes(clean) || clean.includes(i.name))
-    .sort((a, b) => new Date(a.expiry) - new Date(b.expiry))[0] || null;
+
+  const sortByExpiry = (arr) => arr.sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+
+  // 1. 優先完全同名
+  const exact = inventory.filter((i) => normalizeFoodText(i.name) === clean);
+  if (exact.length > 0) return sortByExpiry(exact)[0];
+
+  // 2. 安全模糊包含（「蛋」配「雞蛋」、「油」唔會誤配「豉油」）
+  const fuzzy = inventory.filter((i) => {
+    const invName = normalizeFoodText(i.name);
+    if (!invName) return false;
+    const invContainsKey = clean.length >= 2 || SAFE_SINGLE_CHAR_FOODS.has(clean);
+    const keyContainsInv = invName.length >= 2 || SAFE_SINGLE_CHAR_FOODS.has(invName);
+    return (invContainsKey && invName.includes(clean)) || (keyContainsInv && clean.includes(invName));
+  });
+  if (fuzzy.length > 0) return sortByExpiry(fuzzy)[0];
+
+  return null;
 }
 
 function evaluateRecipe(recipe) {
