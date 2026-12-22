@@ -53,6 +53,39 @@ const SAFE_SINGLE_CHAR_FOODS = new Set([
   "果", "梨", "橙", "蕉", "茶", "糖", "鹽", "醋", "酒"
 ]);
 
+// 港澳／台／內地常見食材同義詞（避免誤把「乳酪」當成「芝士」）
+const FOOD_SYNONYMS = [
+  { canonical: "忌廉芝士", aliases: ["奶油奶酪", "奶油芝士", "奶酪芝士", "乳酪芝士", "忌廉起司", "奶油起司", "creamcheese"] },
+  { canonical: "芝士", aliases: ["奶酪", "乾酪", "起司", "起士", "cheese"] },
+  { canonical: "番茄", aliases: ["蕃茄", "西紅柿", "tomato"] },
+  { canonical: "薯仔", aliases: ["馬鈴薯", "土豆", "potato"] },
+  { canonical: "青瓜", aliases: ["黃瓜", "胡瓜", "cucumber"] },
+  { canonical: "西蘭花", aliases: ["青花菜", "花椰菜", "broccoli"] },
+  { canonical: "沙律醬", aliases: ["沙拉醬", "美乃滋", "蛋黃醬", "mayo"] },
+  { canonical: "貝果", aliases: ["百吉餅", "比高包", "bagel"] },
+  { canonical: "意粉", aliases: ["意大利粉", "義大利麵", "意大利麵", "通粉", "pasta"] },
+  { canonical: "吞拿魚", aliases: ["鮪魚", "金槍魚", "tuna"] },
+  { canonical: "三文魚", aliases: ["鮭魚", "salmon"] },
+  { canonical: "粟米", aliases: ["玉米"] },
+  { canonical: "冬菇", aliases: ["香菇", "花菇"] },
+  { canonical: "牛油", aliases: ["黃油", "butter"] },
+  { canonical: "忌廉", aliases: ["鮮奶油", "淡奶油"] },
+  { canonical: "煙肉", aliases: ["培根", "bacon"] },
+  { canonical: "多士", aliases: ["吐司", "土司", "toast"] },
+  { canonical: "麵包", aliases: ["面包", "bread"] },
+  { canonical: "白飯", aliases: ["米飯", "熟飯"] },
+  { canonical: "豉油", aliases: ["醬油", "生抽", "老抽"] }
+];
+
+const SYNONYM_REPLACE_PAIRS = [];
+FOOD_SYNONYMS.forEach((group) => {
+  group.aliases.forEach((alias) => {
+    SYNONYM_REPLACE_PAIRS.push({ from: alias.toLowerCase(), to: group.canonical });
+  });
+});
+// 最長字串優先，確保「奶酪芝士」先變成「忌廉芝士」而非先換走「奶酪」
+SYNONYM_REPLACE_PAIRS.sort((a, b) => b.from.length - a.from.length);
+
 let inventory = loadJson(STORAGE_KEY, []);
 let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
 let presets = loadPresets();
@@ -87,14 +120,15 @@ const EMOJI_MAP = [
   { keys: ["雪糕", "冰淇淋", "雪條", "冰棒"], emoji: "🍦" },
   { keys: ["冷凍米飯", "冷凍飯", "飯糰", "炒飯"], emoji: "🍱" },
   { keys: ["意粉", "意大利粉", "通粉", "螺絲粉"], emoji: "🍝" },
-  { keys: ["麵包", "方包", "多士", "牛角包", "餐包", "貝果"], emoji: "🍞" },
+  { keys: ["貝果", "bagel"], emoji: "🥯" },
+  { keys: ["麵包", "方包", "多士", "牛角包", "餐包"], emoji: "🍞" },
   { keys: ["罐頭"], emoji: "🥫" },
   { keys: ["餅乾", "曲奇"], emoji: "🍪" },
   { keys: ["麥片", "燕麥"], emoji: "🥣" },
   { keys: ["粟米"], emoji: "🌽" },
   { keys: ["蛋", "雞蛋"], emoji: "🥚" },
+  { keys: ["芝士", "忌廉芝士"], emoji: "🧀" },
   { keys: ["奶", "牛奶", "乳酪"], emoji: "🥛" },
-  { keys: ["芝士"], emoji: "🧀" },
   { keys: ["牛油", "豆腐", "豆漿"], emoji: "🧈" },
   { keys: ["雞", "雞肉", "雞翼"], emoji: "🍗" },
   { keys: ["豬", "豬肉", "肉碎", "排骨", "牛", "牛肉"], emoji: "🥩" },
@@ -133,11 +167,36 @@ function roundQty(num) {
 }
 
 function normalizeFoodText(str) {
-  return String(str || "")
+  let s = String(str || "")
     .trim()
     .toLowerCase()
     .replace(/蕃/g, "番")
     .replace(/\s+/g, "");
+  for (const pair of SYNONYM_REPLACE_PAIRS) {
+    if (s.includes(pair.from)) {
+      s = s.split(pair.from).join(pair.to);
+    }
+  }
+  return s;
+}
+
+function formatExpiryTag(days) {
+  if (!Number.isFinite(days)) return "";
+  if (days < 0) return "（已過期）";
+  if (days === 0) return "（今日到期）";
+  if (days <= 3) return "（快到期）";
+  return "";
+}
+
+function sortMatchCandidates(arr) {
+  return arr.sort((a, b) => {
+    const da = daysUntil(a.expiry);
+    const db = daysUntil(b.expiry);
+    const aExp = Number.isFinite(da) && da < 0 ? 1 : 0;
+    const bExp = Number.isFinite(db) && db < 0 ? 1 : 0;
+    if (aExp !== bExp) return aExp - bExp;
+    return new Date(a.expiry) - new Date(b.expiry);
+  });
 }
 
 function detectCategoryByName(name) {
@@ -608,11 +667,7 @@ function loadAiConfig() {
 function updateAiConfigStatus() {
   if (!aiConfigStatus) return;
   if (aiConfig.workerUrl) {
-    let hostLabel = aiConfig.workerUrl;
-    try {
-      hostLabel = new URL(aiConfig.workerUrl).hostname;
-    } catch (err) {}
-    aiConfigStatus.textContent = `✅ 已連接 Worker：${hostLabel}`;
+    aiConfigStatus.textContent = "✅ 已連接 Worker";
     aiConfigStatus.classList.add("ready");
   } else {
     aiConfigStatus.textContent = "未設定 Worker 網址，請先撳右上角「⚙️ 設定」貼上你嘅網址";
@@ -681,7 +736,6 @@ function extractJsonRecipesFromString(rawText) {
     const fromSlice = tryParseObj(sliced);
     if (fromSlice) return fromSlice;
 
-    // 尾隨逗號容錯
     const noTrailingComma = sliced.replace(/,\s*([}\]])/g, "$1");
     const fromFixed = tryParseObj(noTrailingComma);
     if (fromFixed) return fromFixed;
@@ -821,39 +875,75 @@ function renderAiResponse(data) {
       return;
     }
 
-    payload.recipes.forEach((r) => {
+    // 先計算每張卡配對到幾多「今日到期」同「快到期」庫存，再穩定排序將今日到期排最頂
+    const evaluatedCards = payload.recipes.map((r, originalIndex) => {
       const rawUseList = Array.isArray(r.useIngredients) ? r.useIngredients.map(String) : [];
       const rawMissList = Array.isArray(r.missing) ? r.missing.map(String) : [];
 
-      // 配對庫存中同名／相符項目，並計算快到期數量
       const seenIds = new Set();
       const matchedHave = [];
-      const unmatchedUse = [];
+      const matchedNormNames = new Set();
+      const rawMissCandidates = [];
+      let dueTodayHits = 0;
       let expiringHits = 0;
+
+      function addMatchedItem(matched) {
+        if (!matched || seenIds.has(matched.id)) return;
+        seenIds.add(matched.id);
+        matchedNormNames.add(normalizeFoodText(matched.name));
+        const days = daysUntil(matched.expiry);
+        if (Number.isFinite(days) && days === 0) dueTodayHits++;
+        if (Number.isFinite(days) && days >= 0 && days <= 3) expiringHits++;
+        matchedHave.push({
+          name: matched.name,
+          qty: 1,
+          matched,
+          days
+        });
+      }
 
       rawUseList.forEach((ingName) => {
         const matched = matchInventoryItem(ingName);
-        if (matched) {
-          if (!seenIds.has(matched.id)) {
-            seenIds.add(matched.id);
-            const days = daysUntil(matched.expiry);
-            if (Number.isFinite(days) && days <= 3) expiringHits++;
-            matchedHave.push({
-              name: matched.name,
-              qty: 1,
-              matched,
-              days
-            });
-          }
-        } else {
-          unmatchedUse.push(ingName);
-        }
+        if (matched) addMatchedItem(matched);
+        else rawMissCandidates.push(ingName);
       });
 
-      const missList = [...new Set([...rawMissList, ...unmatchedUse].map((s) => s.trim()).filter(Boolean))];
+      // 如果 AI 唔小心將現有未過期食材寫入 missing，做完全同名／同義詞救回
+      rawMissList.forEach((ingName) => {
+        const exactInv = findExactInventoryMatch(ingName);
+        if (exactInv) {
+          const exactDays = daysUntil(exactInv.expiry);
+          if (!Number.isFinite(exactDays) || exactDays >= 0) {
+            addMatchedItem(exactInv);
+            return;
+          }
+        }
+        rawMissCandidates.push(ingName);
+      });
 
+      const missList = [];
+      const seenMiss = new Set();
+      rawMissCandidates.forEach((s) => {
+        const cleanLabel = String(s || "").trim();
+        const norm = normalizeFoodText(cleanLabel);
+        if (!cleanLabel || !norm || seenMiss.has(norm) || matchedNormNames.has(norm)) return;
+        seenMiss.add(norm);
+        missList.push(cleanLabel);
+      });
+
+      return { r, originalIndex, matchedHave, missList, dueTodayHits, expiringHits };
+    });
+
+    evaluatedCards.sort((a, b) => {
+      if (b.dueTodayHits !== a.dueTodayHits) return b.dueTodayHits - a.dueTodayHits;
+      if (b.expiringHits !== a.expiringHits) return b.expiringHits - a.expiringHits;
+      return a.originalIndex - b.originalIndex;
+    });
+
+    evaluatedCards.forEach(({ r, matchedHave, missList, dueTodayHits, expiringHits }) => {
       const card = document.createElement("div");
-      card.className = `recipe-card ai-recipe-card ${expiringHits > 0 ? "urgent" : ""}`;
+      const stateClass = dueTodayHits > 0 ? "due-today" : expiringHits > 0 ? "urgent" : "";
+      card.className = `recipe-card ai-recipe-card ${stateClass}`;
 
       const top = document.createElement("div");
       top.className = "recipe-top";
@@ -862,13 +952,20 @@ function renderAiResponse(data) {
       title.textContent = String(r.name || "AI 建議菜式");
       top.appendChild(title);
 
-      if (expiringHits > 0 || r.time) {
+      if (dueTodayHits > 0 || expiringHits > 0 || r.time) {
         const badgeGroup = document.createElement("div");
         badgeGroup.className = "ai-badge-group";
-        if (expiringHits > 0) {
+        if (dueTodayHits > 0) {
+          const todayBadge = document.createElement("span");
+          todayBadge.className = "badge badge-today";
+          todayBadge.textContent = `今日到期 x${dueTodayHits}`;
+          badgeGroup.appendChild(todayBadge);
+        }
+        const soonOnlyHits = expiringHits - dueTodayHits;
+        if (soonOnlyHits > 0) {
           const urgentBadge = document.createElement("span");
           urgentBadge.className = "badge badge-accent";
-          urgentBadge.textContent = `清快到期 x${expiringHits}`;
+          urgentBadge.textContent = `清快到期 x${soonOnlyHits}`;
           badgeGroup.appendChild(urgentBadge);
         }
         if (r.time) {
@@ -894,7 +991,7 @@ function renderAiResponse(data) {
       }
 
       const haveText = matchedHave.length
-        ? matchedHave.map((h) => `${h.name}${Number.isFinite(h.days) && h.days <= 3 ? "（快到期）" : ""}`).join("、")
+        ? matchedHave.map((h) => `${h.name}${formatExpiryTag(h.days)}`).join("、")
         : "未有相符庫存";
       const missText = missList.length
         ? missList.join("、")
@@ -1344,7 +1441,7 @@ function daysUntil(dateStr) {
   today.setHours(0, 0, 0, 0);
   const target = new Date(dateStr + "T00:00:00");
   if (isNaN(target.getTime())) return NaN;
-  return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
 }
 
 function updateSubmitLabel() {
@@ -1497,17 +1594,23 @@ function fillShelf(container, items) {
   });
 }
 
+function findExactInventoryMatch(keyword) {
+  const clean = normalizeFoodText(keyword);
+  if (!clean) return null;
+  const exact = inventory.filter((i) => normalizeFoodText(i.name) === clean);
+  if (exact.length > 0) return sortMatchCandidates(exact)[0];
+  return null;
+}
+
 function matchInventoryItem(keyword) {
   const clean = normalizeFoodText(keyword);
   if (!clean) return null;
 
-  const sortByExpiry = (arr) => arr.sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+  // 1. 優先完全同名／同義詞相等（未過期優先，再揀最早到期）
+  const exact = findExactInventoryMatch(clean);
+  if (exact) return exact;
 
-  // 1. 優先完全同名
-  const exact = inventory.filter((i) => normalizeFoodText(i.name) === clean);
-  if (exact.length > 0) return sortByExpiry(exact)[0];
-
-  // 2. 安全模糊包含（「蛋」配「雞蛋」、「油」唔會誤配「豉油」）
+  // 2. 安全模糊包含（「蛋」配「雞蛋」、「奶酪」配「忌廉芝士」、「油」唔會誤配「豉油」）
   const fuzzy = inventory.filter((i) => {
     const invName = normalizeFoodText(i.name);
     if (!invName) return false;
@@ -1515,7 +1618,7 @@ function matchInventoryItem(keyword) {
     const keyContainsInv = invName.length >= 2 || SAFE_SINGLE_CHAR_FOODS.has(invName);
     return (invContainsKey && invName.includes(clean)) || (keyContainsInv && clean.includes(invName));
   });
-  if (fuzzy.length > 0) return sortByExpiry(fuzzy)[0];
+  if (fuzzy.length > 0) return sortMatchCandidates(fuzzy)[0];
 
   return null;
 }
@@ -1523,21 +1626,23 @@ function matchInventoryItem(keyword) {
 function evaluateRecipe(recipe) {
   const have = [];
   const missing = [];
+  let dueTodayHits = 0;
   let expiringHits = 0;
 
   recipe.ingredients.forEach((ing) => {
     const matched = matchInventoryItem(ing.name);
     if (matched) {
       const days = daysUntil(matched.expiry);
-      if (days <= 3) expiringHits++;
+      if (Number.isFinite(days) && days === 0) dueTodayHits++;
+      if (Number.isFinite(days) && days >= 0 && days <= 3) expiringHits++;
       have.push({ ...ing, matched, days });
     } else {
       missing.push(ing);
     }
   });
 
-  const score = have.length * 10 + expiringHits * 15 - missing.length * 2;
-  return { recipe, have, missing, expiringHits, score };
+  const score = have.length * 10 + dueTodayHits * 25 + expiringHits * 15 - missing.length * 2;
+  return { recipe, have, missing, dueTodayHits, expiringHits, score };
 }
 
 function renderRecommendations() {
@@ -1567,21 +1672,27 @@ function renderRecommendations() {
 
   recipeList.innerHTML = "";
   evaluated.forEach((item) => {
-    const { recipe, have, missing, expiringHits } = item;
+    const { recipe, have, missing, dueTodayHits, expiringHits } = item;
     const card = document.createElement("div");
-    card.className = `recipe-card ${expiringHits > 0 ? "urgent" : ""}`;
+    const stateClass = dueTodayHits > 0 ? "due-today" : expiringHits > 0 ? "urgent" : "";
+    card.className = `recipe-card ${stateClass}`;
 
     const haveText = have.length
-      ? have.map((h) => `${h.name}${h.days <= 3 ? "（快到期）" : ""}`).join("、")
+      ? have.map((h) => `${h.name}${formatExpiryTag(h.days)}`).join("、")
       : "未有相符庫存";
     const missText = missing.length
       ? missing.map((m) => m.name).join("、")
       : "齊料！可以直接煮";
 
+    const soonOnlyHits = expiringHits - dueTodayHits;
+    const badgeHtml =
+      (dueTodayHits > 0 ? `<span class="badge badge-today">今日到期 x${dueTodayHits}</span>` : "") +
+      (soonOnlyHits > 0 ? `<span class="badge badge-accent">清快到期 x${soonOnlyHits}</span>` : "");
+
     card.innerHTML = `
       <div class="recipe-top">
         <h3>${escapeHtml(recipe.name)}</h3>
-        ${expiringHits > 0 ? `<span class="badge badge-accent">清快到期 x${expiringHits}</span>` : ""}
+        ${badgeHtml ? `<div class="ai-badge-group">${badgeHtml}</div>` : ""}
       </div>
       <div class="recipe-tags">
         ${recipe.nutrition.map((n) => `<span class="rtag">${escapeHtml(n)}</span>`).join("")}
