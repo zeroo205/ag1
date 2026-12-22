@@ -1,6 +1,7 @@
 const STORAGE_KEY = "tonight_meal_inventory_v1";
 const CUSTOM_ICONS_KEY = "tonight_meal_custom_icons_v1";
 const PRESETS_KEY = "tonight_meal_presets_v1";
+const AI_CONFIG_KEY = "tonight_meal_ai_config_v1";
 
 const CAT_ORDER = [
   { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
@@ -48,6 +49,8 @@ const DEFAULT_PRESETS = [
 let inventory = loadJson(STORAGE_KEY, []);
 let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
 let presets = loadPresets();
+let aiConfig = loadAiConfig();
+let lastAiResponse = null;
 let pendingCookRecipe = null;
 let pendingNewItem = null;
 let categoryTouched = false;
@@ -237,6 +240,24 @@ const recommendModal = document.getElementById("recommend-modal");
 const recommendModalBackdrop = document.getElementById("recommend-modal-backdrop");
 const recommendModalClose = document.getElementById("recommend-modal-close");
 
+// AI 智慧度菜 DOM
+const aiSettingsBtn = document.getElementById("ai-settings-btn");
+const aiConfigStatus = document.getElementById("ai-config-status");
+const aiPrefChips = document.getElementById("ai-pref-chips");
+const aiNoteInput = document.getElementById("ai-note-input");
+const aiAskBtn = document.getElementById("ai-ask-btn");
+const aiResultArea = document.getElementById("ai-result-area");
+
+// 彈窗 - AI 代理設定
+const aiSettingsModal = document.getElementById("ai-settings-modal");
+const aiSettingsBackdrop = document.getElementById("ai-settings-backdrop");
+const aiSettingsClose = document.getElementById("ai-settings-close");
+const aiSettingsCancel = document.getElementById("ai-settings-cancel");
+const aiSettingsForm = document.getElementById("ai-settings-form");
+const aiWorkerUrlInput = document.getElementById("ai-worker-url");
+const aiPasscodeInput = document.getElementById("ai-passcode");
+const aiClearBtn = document.getElementById("ai-clear-btn");
+
 // 彈窗 - 新增/編輯
 const itemModal = document.getElementById("item-modal");
 const itemModalBackdrop = document.getElementById("item-modal-backdrop");
@@ -291,6 +312,7 @@ const presetResetDefaultsBtn = document.getElementById("preset-reset-defaults-bt
 const cookModal = document.getElementById("cook-modal");
 const cookModalBackdrop = document.getElementById("cook-modal-backdrop");
 const cookModalTitle = document.getElementById("cook-modal-title");
+const cookModalDesc = document.getElementById("cook-modal-desc");
 const cookDeductList = document.getElementById("cook-deduct-list");
 const cookModalCancel = document.getElementById("cook-modal-cancel");
 const cookModalConfirm = document.getElementById("cook-modal-confirm");
@@ -319,12 +341,50 @@ PALETTE_EMOJIS.forEach((em) => {
   emojiPalette.appendChild(b);
 });
 
+// 初始化 AI 偏好標籤點選
+aiPrefChips.querySelectorAll(".ai-chip").forEach((chip) => {
+  chip.addEventListener("click", () => chip.classList.toggle("active"));
+});
+
 // 事件綁定
 openAddBtn.addEventListener("click", () => openItemModal(null));
 openRecommendBtn.addEventListener("click", openRecommendModal);
 
 recommendModalBackdrop.addEventListener("click", closeRecommendModal);
 recommendModalClose.addEventListener("click", closeRecommendModal);
+
+aiSettingsBtn.addEventListener("click", openAiSettingsModal);
+aiSettingsBackdrop.addEventListener("click", closeAiSettingsModal);
+aiSettingsClose.addEventListener("click", closeAiSettingsModal);
+aiSettingsCancel.addEventListener("click", closeAiSettingsModal);
+aiAskBtn.addEventListener("click", askAiForDinner);
+
+aiSettingsForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const url = aiWorkerUrlInput.value.trim().replace(/\/+$/, "");
+  const passcode = aiPasscodeInput.value.trim();
+  if (!/^https?:\/\/.+/i.test(url)) {
+    showToast("網址要以 https:// 或 http:// 開頭");
+    return;
+  }
+  aiConfig = { workerUrl: url, passcode };
+  saveJson(AI_CONFIG_KEY, aiConfig);
+  updateAiConfigStatus();
+  closeAiSettingsModal();
+  showToast("已儲存 AI 代理設定！");
+});
+
+aiClearBtn.addEventListener("click", () => {
+  aiConfig = { workerUrl: "", passcode: "" };
+  try {
+    localStorage.removeItem(AI_CONFIG_KEY);
+  } catch (err) {}
+  aiWorkerUrlInput.value = "";
+  aiPasscodeInput.value = "";
+  updateAiConfigStatus();
+  closeAiSettingsModal();
+  showToast("已清除本機 AI 設定");
+});
 
 itemModalBackdrop.addEventListener("click", closeItemModal);
 itemModalCancel.addEventListener("click", closeItemModal);
@@ -477,7 +537,6 @@ itemForm.addEventListener("submit", (e) => {
   };
   const rememberIcon = rememberIconChk.checked;
 
-  // 編輯現有食材：直接儲存
   if (id) {
     const idx = inventory.findIndex((x) => x.id === id);
     if (idx > -1) {
@@ -498,7 +557,6 @@ itemForm.addEventListener("submit", (e) => {
     return;
   }
 
-  // 新增食材：檢查有冇同名食材
   const payload = { name, category, qty: roundQty(qty), unit, expiry, ...iconFields, rememberIcon };
   const matches = findDuplicateItems(name);
   if (matches.length > 0) {
@@ -519,6 +577,269 @@ deleteItemBtn.addEventListener("click", () => {
   renderFridge();
   showToast("已從庫存拎走");
 });
+
+// AI 設定與呼叫
+function loadAiConfig() {
+  const saved = loadJson(AI_CONFIG_KEY, {});
+  if (!saved || typeof saved !== "object") {
+    return { workerUrl: "", passcode: "" };
+  }
+  return {
+    workerUrl: String(saved.workerUrl || "").trim().replace(/\/+$/, ""),
+    passcode: String(saved.passcode || "").trim()
+  };
+}
+
+function updateAiConfigStatus() {
+  if (!aiConfigStatus) return;
+  if (aiConfig.workerUrl) {
+    let hostLabel = aiConfig.workerUrl;
+    try {
+      hostLabel = new URL(aiConfig.workerUrl).hostname;
+    } catch (err) {}
+    aiConfigStatus.textContent = `✅ 已連接 Worker：${hostLabel}`;
+    aiConfigStatus.classList.add("ready");
+  } else {
+    aiConfigStatus.textContent = "未設定 Worker 網址，請先撳右上角「⚙️ 設定」貼上你嘅網址";
+    aiConfigStatus.classList.remove("ready");
+  }
+}
+
+function openAiSettingsModal() {
+  aiWorkerUrlInput.value = aiConfig.workerUrl || "";
+  aiPasscodeInput.value = aiConfig.passcode || "";
+  aiSettingsModal.classList.remove("hidden");
+}
+
+function closeAiSettingsModal() {
+  aiSettingsModal.classList.add("hidden");
+}
+
+function showAiError(msg) {
+  aiResultArea.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = "ai-error";
+  box.textContent = msg;
+  aiResultArea.appendChild(box);
+  aiResultArea.classList.remove("hidden");
+}
+
+function getSelectedAiPrefs() {
+  return [...aiPrefChips.querySelectorAll(".ai-chip.active")].map((b) => b.dataset.pref);
+}
+
+async function askAiForDinner() {
+  if (!aiConfig.workerUrl) {
+    showToast("先填好 Cloudflare Worker 網址！");
+    openAiSettingsModal();
+    return;
+  }
+  if (inventory.length === 0) {
+    showAiError("雪櫃暫時冇食材，先按 Memo 紙記低幾樣再問 AI 啦！");
+    return;
+  }
+
+  // 只傳送文字資料，唔會傳送自定圖片 base64；冇有效到期日就唔帶 daysLeft
+  const items = inventory.slice(0, 60).map((i) => {
+    const entry = {
+      name: i.name,
+      qty: i.qty,
+      unit: i.unit || "份",
+      category: shelfKeyToLabel(getShelfKey(i)),
+      expiry: i.expiry || ""
+    };
+    const days = daysUntil(i.expiry);
+    if (Number.isFinite(days)) {
+      entry.daysLeft = days;
+    }
+    return entry;
+  });
+
+  aiAskBtn.disabled = true;
+  aiAskBtn.textContent = "諗緊點配搭中…";
+  aiResultArea.innerHTML = "";
+  const loading = document.createElement("div");
+  loading.className = "ai-loading";
+  loading.textContent = "AI 睇緊你雪櫃啲餸同到期日，稍等幾秒…";
+  aiResultArea.appendChild(loading);
+  aiResultArea.classList.remove("hidden");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (aiConfig.passcode) headers["X-App-Passcode"] = aiConfig.passcode;
+
+    const res = await fetch(aiConfig.workerUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        items,
+        preferences: getSelectedAiPrefs(),
+        note: aiNoteInput.value.trim()
+      }),
+      signal: controller.signal
+    });
+
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (err) {
+      data = null;
+    }
+
+    if (!res.ok) {
+      let msg = (data && data.error) || `請求失敗（HTTP ${res.status}），請檢查 Worker 設定或 CORS`;
+      if (res.status === 429) {
+        msg += "（免費模型暫時限速，等幾秒再試一次）";
+      }
+      showAiError(msg);
+      return;
+    }
+
+    lastAiResponse = data;
+    renderAiResponse(data);
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      showAiError("等太耐超時咗（超過 45 秒），請再試一次。");
+    } else {
+      showAiError("連唔到 Cloudflare Worker，請檢查網址、網絡或 Worker 嘅 ALLOWED_ORIGIN 設定。");
+    }
+  } finally {
+    clearTimeout(timer);
+    aiAskBtn.disabled = false;
+    aiAskBtn.textContent = "✨ 問 AI 今晚煮乜";
+  }
+}
+
+function renderAiResponse(data) {
+  aiResultArea.innerHTML = "";
+  if (!data) {
+    aiResultArea.classList.add("hidden");
+    return;
+  }
+
+  if (data.mode === "json" && data.data && Array.isArray(data.data.recipes)) {
+    const payload = data.data;
+    if (payload.summary) {
+      const summaryEl = document.createElement("div");
+      summaryEl.className = "ai-summary";
+      summaryEl.textContent = String(payload.summary);
+      aiResultArea.appendChild(summaryEl);
+    }
+
+    payload.recipes.forEach((r) => {
+      const card = document.createElement("div");
+      card.className = "recipe-card ai-recipe-card";
+
+      const top = document.createElement("div");
+      top.className = "recipe-top";
+      const title = document.createElement("h3");
+      title.textContent = String(r.name || "AI 建議菜式");
+      top.appendChild(title);
+
+      if (r.time) {
+        const timeBadge = document.createElement("span");
+        timeBadge.className = "badge ai-time-badge";
+        timeBadge.textContent = String(r.time);
+        top.appendChild(timeBadge);
+      }
+      card.appendChild(top);
+
+      if (Array.isArray(r.nutrition) && r.nutrition.length > 0) {
+        const tags = document.createElement("div");
+        tags.className = "recipe-tags";
+        r.nutrition.forEach((n) => {
+          const tag = document.createElement("span");
+          tag.className = "rtag";
+          tag.textContent = String(n);
+          tags.appendChild(tag);
+        });
+        card.appendChild(tags);
+      }
+
+      const useList = Array.isArray(r.useIngredients) ? r.useIngredients.map(String) : [];
+      const missList = Array.isArray(r.missing) ? r.missing.map(String) : [];
+
+      const haveLine = document.createElement("div");
+      haveLine.className = "ing-group ing-have";
+      const haveStrong = document.createElement("strong");
+      haveStrong.textContent = "用到雪櫃：";
+      haveLine.appendChild(haveStrong);
+      haveLine.appendChild(document.createTextNode(useList.length ? useList.join("、") : "（無特別列出）"));
+      card.appendChild(haveLine);
+
+      const missLine = document.createElement("div");
+      missLine.className = "ing-group ing-miss";
+      const missStrong = document.createElement("strong");
+      missStrong.textContent = "仲欠／配料：";
+      missLine.appendChild(missStrong);
+      missLine.appendChild(document.createTextNode(missList.length ? missList.join("、") : "齊料！可以直接煮"));
+      card.appendChild(missLine);
+
+      if (Array.isArray(r.steps) && r.steps.length > 0) {
+        const ol = document.createElement("ol");
+        ol.className = "ai-steps";
+        r.steps.forEach((s) => {
+          const li = document.createElement("li");
+          li.textContent = String(s);
+          ol.appendChild(li);
+        });
+        card.appendChild(ol);
+      }
+
+      if (r.tip) {
+        const tipEl = document.createElement("p");
+        tipEl.className = "recipe-desc";
+        tipEl.textContent = `小貼士：${String(r.tip)}`;
+        card.appendChild(tipEl);
+      }
+
+      // 配對庫存中同名／相符項目，方便一鍵扣庫存
+      const seenIds = new Set();
+      const matchedHave = [];
+      useList.forEach((ingName) => {
+        const matched = matchInventoryItem(ingName);
+        if (matched && !seenIds.has(matched.id)) {
+          seenIds.add(matched.id);
+          matchedHave.push({
+            name: matched.name,
+            qty: 1,
+            matched,
+            days: daysUntil(matched.expiry)
+          });
+        }
+      });
+
+      const cookBtn = document.createElement("button");
+      cookBtn.type = "button";
+      cookBtn.className = "btn btn-primary btn-sm";
+      cookBtn.style.width = "100%";
+      cookBtn.disabled = matchedHave.length === 0;
+      cookBtn.textContent = matchedHave.length > 0
+        ? "跟呢個 AI 食譜煮（自動扣庫存）"
+        : "暫時配對唔到庫存項目";
+      cookBtn.addEventListener("click", () => {
+        openCookModal({
+          recipe: { name: String(r.name || "AI 建議菜式") },
+          have: matchedHave,
+          isAi: true
+        });
+      });
+      card.appendChild(cookBtn);
+
+      aiResultArea.appendChild(card);
+    });
+  } else {
+    const rawBox = document.createElement("div");
+    rawBox.className = "ai-raw-text";
+    rawBox.textContent = String(data.raw || "收到空內容");
+    aiResultArea.appendChild(rawBox);
+  }
+
+  aiResultArea.classList.remove("hidden");
+}
 
 function applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon) {
   const hadKey = Object.prototype.hasOwnProperty.call(customIcons, name);
@@ -705,7 +1026,7 @@ function loadJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
-  } catch {
+  } catch (err) {
     return fallback;
   }
 }
@@ -716,7 +1037,7 @@ function loadPresets() {
     if (raw === null) return DEFAULT_PRESETS.map((p) => ({ ...p }));
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : DEFAULT_PRESETS.map((p) => ({ ...p }));
-  } catch {
+  } catch (err) {
     return DEFAULT_PRESETS.map((p) => ({ ...p }));
   }
 }
@@ -725,7 +1046,7 @@ function saveJson(key, data, quotaMsg) {
   try {
     localStorage.setItem(key, JSON.stringify(data));
     return true;
-  } catch {
+  } catch (err) {
     showToast(quotaMsg || "儲存失敗：瀏覽器空間不足");
     return false;
   }
@@ -895,9 +1216,11 @@ function defaultExpiryStr() {
 }
 
 function daysUntil(dateStr) {
+  if (!dateStr) return NaN;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const target = new Date(dateStr + "T00:00:00");
+  if (isNaN(target.getTime())) return NaN;
   return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
 }
 
@@ -925,6 +1248,7 @@ function renderIconPreview() {
 }
 
 function openRecommendModal() {
+  updateAiConfigStatus();
   renderRecommendations();
   recommendModal.classList.remove("hidden");
 }
@@ -1051,9 +1375,11 @@ function fillShelf(container, items) {
 }
 
 function matchInventoryItem(keyword) {
+  const clean = String(keyword || "").trim();
+  if (!clean) return null;
   return inventory
-    .filter((i) => i.name.includes(keyword) || keyword.includes(i.name))
-    .sort((a, b) => new Date(a.expiry) - new Date(b.expiry))[0];
+    .filter((i) => i.name.includes(clean) || clean.includes(i.name))
+    .sort((a, b) => new Date(a.expiry) - new Date(b.expiry))[0] || null;
 }
 
 function evaluateRecipe(recipe) {
@@ -1149,6 +1475,9 @@ function updateNutBox(el, isOk) {
 function openCookModal(evaluatedItem) {
   pendingCookRecipe = evaluatedItem;
   cookModalTitle.textContent = `確認煮「${evaluatedItem.recipe.name}」？`;
+  cookModalDesc.textContent = evaluatedItem.isAi
+    ? "AI 食譜會預設每樣相符食材扣除 1 單位（唔同份量之後可按公仔微調）："
+    : "確認後會自動從庫存扣除以下現有食材：";
   cookDeductList.innerHTML = "";
 
   evaluatedItem.have.forEach((h) => {
@@ -1191,6 +1520,7 @@ function confirmCook() {
   closeCookModal();
   renderFridge();
   renderRecommendations();
+  if (lastAiResponse) renderAiResponse(lastAiResponse);
   showToast(`已煮好「${cookedName}」，庫存已扣減！`);
 }
 
@@ -1206,9 +1536,11 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 // 首次載入
 renderPresetOptions();
+updateAiConfigStatus();
 renderFridge();
