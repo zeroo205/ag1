@@ -4,24 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>今晚食乜餸・小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <main class="container">
+    <!-- 雪櫃外上面：室溫儲物櫃 -->
+    <section class="pantry-box" aria-label="室溫儲物櫃">
+      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
+      <div class="shelf-items" id="shelf-pantry"></div>
+    </section>
+
     <!-- 免開門 4 格遊戲化雪櫃 -->
     <section class="fridge-stage" aria-label="我個雪櫃">
       <div class="fridge">
-        <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或刪除</div>
+        <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或改公仔</div>
 
-        <!-- 第 1 格：調味／澱粉 -->
+        <!-- 第一格：調味／澱粉／飲料 -->
         <div class="shelf shelf-season">
-          <div class="shelf-label">1. 調味／澱粉</div>
+          <div class="shelf-label">調味／澱粉／飲料</div>
           <div class="shelf-items" id="shelf-season"></div>
         </div>
 
-        <!-- 第 2 格：蛋奶／豆腐 -->
+        <!-- 第二格：蛋奶／豆腐 -->
         <div class="shelf shelf-dairy">
-          <div class="shelf-label">2. 蛋奶／豆腐</div>
+          <div class="shelf-label">蛋奶／豆腐</div>
           <div class="shelf-items" id="shelf-dairy"></div>
         </div>
 
@@ -41,25 +47,19 @@
           </button>
         </div>
 
-        <!-- 第 3 格：冷凍（肉類／米飯／雪糕） -->
+        <!-- 第三格：冷凍（肉類／米飯／雪糕） -->
         <div class="shelf shelf-freezer">
-          <div class="shelf-label">3. 冷凍：肉類／米飯／雪糕</div>
+          <div class="shelf-label">冷凍：肉類／米飯／雪糕</div>
           <div class="shelf-items" id="shelf-freezer"></div>
         </div>
 
-        <!-- 第 4 格：蔬果/菌藥 -->
+        <!-- 第四格：蔬果/菌藥 -->
         <div class="shelf shelf-fresh drawer">
-          <div class="shelf-label">4. 蔬果/菌藥</div>
+          <div class="shelf-label">蔬果/菌藥</div>
           <div class="shelf-items" id="shelf-fresh"></div>
           <div class="drawer-handle" aria-hidden="true"></div>
         </div>
       </div>
-    </section>
-
-    <!-- 雪櫃外：室溫儲物櫃（唔擺落雪櫃嘅庫存） -->
-    <section class="pantry-box" aria-label="室溫儲物櫃">
-      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
-      <div class="shelf-items" id="shelf-pantry"></div>
     </section>
 
     <div class="legend">
@@ -113,31 +113,92 @@
       <h3 id="item-modal-title">📝 記錄買咗嘅餸</h3>
       <form id="item-form" class="item-form">
         <input type="hidden" id="item-id" />
+
+        <!-- Preset 常用食材下拉選單 -->
+        <div class="form-row">
+          <label for="preset-select">快選常用食材（可選）</label>
+          <select id="preset-select">
+            <option value="">-- 揀一個常用食材自動填表 --</option>
+            <optgroup label="調味／澱粉／飲料">
+              <option value="豉油" data-cat="調味/澱粉/飲料" data-unit="支">🫙 豉油</option>
+              <option value="蠔油" data-cat="調味/澱粉/飲料" data-unit="支">🫙 蠔油</option>
+              <option value="綠茶" data-cat="調味/澱粉/飲料" data-unit="支">🍵 綠茶</option>
+              <option value="檸檬茶" data-cat="調味/澱粉/飲料" data-unit="包">🍵 檸檬茶</option>
+              <option value="咖啡" data-cat="調味/澱粉/飲料" data-unit="罐">☕ 咖啡</option>
+              <option value="果汁" data-cat="調味/澱粉/飲料" data-unit="盒">🧃 果汁</option>
+              <option value="汽水" data-cat="調味/澱粉/飲料" data-unit="罐">🥤 汽水</option>
+              <option value="奶茶" data-cat="調味/澱粉/飲料" data-unit="杯">🧋 奶茶</option>
+              <option value="白飯" data-cat="調味/澱粉/飲料" data-unit="碗">🍚 白飯</option>
+            </optgroup>
+            <optgroup label="蛋奶／豆腐">
+              <option value="雞蛋" data-cat="蛋奶/豆腐" data-unit="盒">🥚 雞蛋</option>
+              <option value="牛奶" data-cat="蛋奶/豆腐" data-unit="盒">🥛 牛奶</option>
+              <option value="豆腐" data-cat="蛋奶/豆腐" data-unit="盒">🧈 豆腐</option>
+              <option value="芝士" data-cat="蛋奶/豆腐" data-unit="包">🧀 芝士</option>
+              <option value="乳酪" data-cat="蛋奶/豆腐" data-unit="杯">🥛 乳酪</option>
+            </optgroup>
+            <optgroup label="冷凍：肉類／米飯／雪糕">
+              <option value="豬肉" data-cat="冷凍區" data-unit="份">🥩 豬肉</option>
+              <option value="雞肉" data-cat="冷凍區" data-unit="份">🍗 雞肉</option>
+              <option value="牛肉" data-cat="冷凍區" data-unit="份">🥩 牛肉</option>
+              <option value="魚" data-cat="冷凍區" data-unit="份">🐟 魚</option>
+              <option value="冷凍米飯" data-cat="冷凍區" data-unit="盒">🍱 冷凍米飯</option>
+              <option value="雪糕" data-cat="冷凍區" data-unit="杯">🍦 雪糕</option>
+            </optgroup>
+            <optgroup label="蔬果/菌藥">
+              <option value="菜心" data-cat="蔬果/菌藥" data-unit="份">🥬 菜心</option>
+              <option value="番茄" data-cat="蔬果/菌藥" data-unit="個">🍅 番茄</option>
+              <option value="西蘭花" data-cat="蔬果/菌藥" data-unit="個">🥦 西蘭花</option>
+              <option value="冬菇" data-cat="蔬果/菌藥" data-unit="份">🍄 冬菇</option>
+              <option value="紅棗" data-cat="蔬果/菌藥" data-unit="包">🫘 紅棗</option>
+              <option value="辣椒" data-cat="蔬果/菌藥" data-unit="份">🌶️ 辣椒</option>
+              <option value="蘋果" data-cat="蔬果/菌藥" data-unit="個">🍎 蘋果</option>
+            </optgroup>
+            <optgroup label="室溫：麵包／意粉／乾糧">
+              <option value="麵包" data-cat="室溫乾糧" data-unit="袋">🍞 麵包</option>
+              <option value="意粉" data-cat="室溫乾糧" data-unit="包">🍝 意粉</option>
+              <option value="即食麵" data-cat="室溫乾糧" data-unit="包">🍜 即食麵</option>
+              <option value="麥片" data-cat="室溫乾糧" data-unit="盒">🥣 麥片</option>
+              <option value="罐頭" data-cat="室溫乾糧" data-unit="罐">🥫 罐頭</option>
+            </optgroup>
+          </select>
+        </div>
+
         <div class="form-row">
           <label for="item-name">食材名稱（自動配公仔同擺放位置）</label>
-          <input type="text" id="item-name" placeholder="例如：麵包、意粉、雪糕、冷凍米飯、雞蛋" required />
+          <input type="text" id="item-name" placeholder="例如：麵包、意粉、汽水、雪糕、雞蛋" required />
         </div>
-        <div class="quick-chips" id="quick-chips">
-          <button type="button" class="chip" data-name="豉油" data-cat="調味/澱粉" data-unit="支">🫙 豉油</button>
-          <button type="button" class="chip" data-name="雞蛋" data-cat="蛋奶/豆腐" data-unit="盒">🥚 雞蛋</button>
-          <button type="button" class="chip" data-name="豆腐" data-cat="蛋奶/豆腐" data-unit="盒">🧈 豆腐</button>
-          <button type="button" class="chip" data-name="豬肉" data-cat="冷凍區" data-unit="份">🥩 豬肉</button>
-          <button type="button" class="chip" data-name="冷凍米飯" data-cat="冷凍區" data-unit="盒">🍱 冷凍米飯</button>
-          <button type="button" class="chip" data-name="雪糕" data-cat="冷凍區" data-unit="杯">🍦 雪糕</button>
-          <button type="button" class="chip" data-name="菜心" data-cat="蔬果/菌藥" data-unit="份">🥬 菜心</button>
-          <button type="button" class="chip" data-name="冬菇" data-cat="蔬果/菌藥" data-unit="份">🍄 冬菇</button>
-          <button type="button" class="chip" data-name="麵包" data-cat="室溫乾糧" data-unit="袋">🍞 麵包</button>
-          <button type="button" class="chip" data-name="意粉" data-cat="室溫乾糧" data-unit="包">🍝 意粉</button>
+
+        <!-- 自定 / 修改公仔區塊 -->
+        <div class="form-row">
+          <label>食材公仔（可改 Emoji 或上傳自定圖片）</label>
+          <div class="icon-editor">
+            <div class="icon-preview" id="icon-preview" aria-label="公仔預覽"></div>
+            <div class="icon-controls">
+              <input type="text" id="item-emoji-input" maxlength="16" placeholder="輸入/貼上任意 Emoji" />
+              <div class="icon-btn-row">
+                <label class="mini-action-btn" for="item-img-input">📷 上傳圖片</label>
+                <input type="file" id="item-img-input" accept="image/*" class="hidden" />
+                <button type="button" class="mini-action-btn" id="reset-icon-btn">恢復預設</button>
+              </div>
+            </div>
+          </div>
+          <div class="emoji-palette" id="emoji-palette" aria-label="快選公仔圖示"></div>
+          <label class="remember-row">
+            <input type="checkbox" id="remember-icon-chk" />
+            <span>記住呢個公仔，下次同名食材自動套用</span>
+          </label>
         </div>
+
         <div class="form-grid-2">
           <div class="form-row">
             <label for="item-category">擺放位置</label>
             <select id="item-category">
-              <option value="調味/澱粉">1. 調味／澱粉</option>
-              <option value="蛋奶/豆腐">2. 蛋奶／豆腐</option>
-              <option value="冷凍區">3. 冷凍：肉類／米飯／雪糕</option>
-              <option value="蔬果/菌藥">4. 蔬果/菌藥</option>
               <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
+              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
+              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">蔬果/菌藥</option>
             </select>
           </div>
           <div class="form-row">
@@ -145,16 +206,18 @@
             <input type="number" id="item-qty" min="0.5" step="0.5" value="1" required />
           </div>
         </div>
+
         <div class="form-grid-2">
           <div class="form-row">
             <label for="item-unit">單位</label>
-            <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 杯" />
+            <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 罐" />
           </div>
           <div class="form-row">
             <label for="item-expiry">到期日</label>
             <input type="date" id="item-expiry" required />
           </div>
         </div>
+
         <div class="modal-actions">
           <button type="button" class="btn btn-danger hidden" id="delete-item-btn">刪除</button>
           <button type="button" class="btn btn-secondary" id="item-modal-cancel">取消</button>
@@ -180,7 +243,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="recipes.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="recipes.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
