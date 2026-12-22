@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>今晚食乜餸・小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
   <main class="container">
@@ -188,6 +188,20 @@
     </div>
   </div>
 
+  <!-- 重複同名食材選擇彈窗 -->
+  <div id="dup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
+    <div class="modal-backdrop" id="dup-modal-backdrop"></div>
+    <div class="modal-box">
+      <h3 id="dup-modal-title">已經有同名食材</h3>
+      <p class="modal-desc" id="dup-modal-desc"></p>
+      <div id="dup-existing-list" class="dup-list"></div>
+      <div class="dup-actions">
+        <button type="button" class="btn btn-separate" id="dup-separate-btn">分開新開一格</button>
+        <button type="button" class="btn btn-secondary" id="dup-cancel-btn">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 管理常用食材彈窗 -->
   <div id="preset-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
     <div class="modal-backdrop" id="preset-modal-backdrop"></div>
@@ -247,15 +261,15 @@
       <p class="modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
       <ul id="cook-deduct-list" class="deduct-list"></ul>
       <div class="modal-actions">
-        <button class="btn btn-secondary" id="cook-modal-cancel">取消</button>
-        <button class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
+        <button type="button" class="btn btn-secondary" id="cook-modal-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="recipes.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="recipes.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
