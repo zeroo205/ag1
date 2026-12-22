@@ -5,7 +5,7 @@ window.RECIPES = [
     nutrition: ["蛋白質", "蔬菜"],
     ingredients: [
       { name: "番茄", qty: 1 },
-      { name: "蛋", qty: 2 }
+      { name: "蛋", qty: 1 }
     ],
     tip: "經典快手家常菜，配一碗白飯就係均衡一餐。"
   },
@@ -27,7 +27,7 @@ window.RECIPES = [
       { name: "菜心", qty: 1 },
       { name: "蒜", qty: 1 }
     ],
-    tip: "快熟綠葉菜，最適合用來補齊今日蔬菜份量。"
+    tip: "快熟綠葉菜，最適合補齊今日蔬菜份量。"
   },
   {
     id: "mushroom-chicken",
@@ -37,7 +37,7 @@ window.RECIPES = [
       { name: "雞", qty: 1 },
       { name: "冬菇", qty: 1 }
     ],
-    tip: "免開大火，蒸 15 分鐘就食得，鮮甜又唔油膩。"
+    tip: "免開大火，蒸 15 分鐘就食得，鮮甜唔油膩。"
   },
   {
     id: "egg-fried-rice",
@@ -45,8 +45,7 @@ window.RECIPES = [
     nutrition: ["蛋白質", "澱粉"],
     ingredients: [
       { name: "飯", qty: 1 },
-      { name: "蛋", qty: 1 },
-      { name: "蔥", qty: 1 }
+      { name: "蛋", qty: 1 }
     ],
     tip: "清隔夜飯神菜，建議配一碟清炒蔬菜。"
   },
@@ -80,26 +79,5 @@ window.RECIPES = [
       { name: "豬肉", qty: 1 }
     ],
     tip: "滑嫩送飯，建議另外配一碟綠葉菜。"
-  },
-  {
-    id: "cabbage-noodles",
-    name: "椰菜豬肉炒麵",
-    nutrition: ["蛋白質", "蔬菜", "澱粉"],
-    ingredients: [
-      { name: "麵", qty: 1 },
-      { name: "椰菜", qty: 1 },
-      { name: "豬肉", qty: 1 }
-    ],
-    tip: "快速單品晚餐，齊晒三大營養類別。"
-  },
-  {
-    id: "stirfry-lettuce",
-    name: "蒜蓉生菜",
-    nutrition: ["蔬菜"],
-    ingredients: [
-      { name: "生菜", qty: 1 },
-      { name: "蒜", qty: 1 }
-    ],
-    tip: "兩分鐘上碟，配肉類主菜一流。"
   }
 ];
