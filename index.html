@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>今晚食乜餸・小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <main class="container">
@@ -78,9 +78,33 @@
         <button type="button" class="icon-close-btn" id="recommend-modal-close" aria-label="關閉">✕</button>
       </div>
 
+      <!-- AI 智慧度菜區（放最頂，經 Cloudflare Worker 代理） -->
+      <section class="ai-panel" aria-label="AI 幫我度今晚食乜">
+        <div class="ai-header">
+          <h3>🤖 AI 幫我度今晚食乜</h3>
+          <button type="button" class="btn-manage btn-ai-gear" id="ai-settings-btn">⚙️ 設定</button>
+        </div>
+        <p id="ai-config-status" class="ai-status-line"></p>
+        <p class="hint">只傳送食材名、數量、位置同到期日（唔會傳送自定圖片）。</p>
+
+        <div class="ai-chips" id="ai-pref-chips">
+          <button type="button" class="ai-chip active" data-pref="清快到期">清快到期</button>
+          <button type="button" class="ai-chip" data-pref="20 分鐘內快手">20 分鐘內快手</button>
+          <button type="button" class="ai-chip" data-pref="湯水暖胃">湯水暖胃</button>
+          <button type="button" class="ai-chip" data-pref="低卡均衡">低卡均衡</button>
+          <button type="button" class="ai-chip" data-pref="一人份">一人份</button>
+          <button type="button" class="ai-chip" data-pref="兩人份">兩人份</button>
+        </div>
+
+        <input type="text" id="ai-note-input" class="ai-note-input" maxlength="100" placeholder="備註（可選）：例如唔想食辣、想用氣炸鍋" />
+
+        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問 AI 今晚煮乜</button>
+        <div id="ai-result-area" class="ai-result-area hidden"></div>
+      </section>
+
       <div class="nutrition-panel">
-        <h3>🥗 今日營養均衡檢查</h3>
-        <p class="hint">按你現有優先推介菜式分析（包括雪櫃同室溫庫存）：</p>
+        <h3>🥗 離線營養均衡檢查</h3>
+        <p class="hint">按你現有優先離線菜式分析（包括雪櫃同室溫庫存）：</p>
         <div class="nutrition-bars">
           <div class="nut-item" id="nut-protein">
             <span class="nut-label">蛋白質</span>
@@ -99,10 +123,37 @@
       </div>
 
       <div class="section-header">
-        <h3>今晚煮乜好</h3>
+        <h3>離線常備食譜（後備）</h3>
         <span class="badge badge-accent">優先清快到期</span>
       </div>
       <div id="recipe-list" class="recipe-list"></div>
+    </div>
+  </div>
+
+  <!-- AI 代理設定彈窗（網址與密碼只存本機 localStorage） -->
+  <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
+    <div class="modal-backdrop" id="ai-settings-backdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header-sticky">
+        <h2 id="ai-settings-title">⚙️ AI 代理設定</h2>
+        <button type="button" class="icon-close-btn" id="ai-settings-close" aria-label="關閉">✕</button>
+      </div>
+      <p class="modal-desc">呢啲設定<strong>只會存喺呢部手機瀏覽器</strong>，唔會上傳去 GitHub。真正嘅 OpenRouter API Key 係鎖喺你嘅 Cloudflare Worker 入面。</p>
+      <form id="ai-settings-form" class="item-form">
+        <div class="form-row">
+          <label for="ai-worker-url">Cloudflare Worker 網址</label>
+          <input type="url" id="ai-worker-url" placeholder="https://tonight-meal-ai.xxx.workers.dev" required />
+        </div>
+        <div class="form-row">
+          <label for="ai-passcode">通關密碼（如 Worker 有設 APP_PASSCODE）</label>
+          <input type="password" id="ai-passcode" placeholder="冇設可留空" autocomplete="off" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="ai-clear-btn">清除設定</button>
+          <button type="button" class="btn btn-secondary" id="ai-settings-cancel">取消</button>
+          <button type="submit" class="btn btn-primary">儲存</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -258,18 +309,18 @@
     <div class="modal-backdrop" id="cook-modal-backdrop"></div>
     <div class="modal-box">
       <h3 id="cook-modal-title">確認煮呢味？</h3>
-      <p class="modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
+      <p class="modal-desc" id="cook-modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
       <ul id="cook-deduct-list" class="deduct-list"></ul>
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" id="cook-modal-cancel">取消</button>
-        <button type="button" class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
+        <button class="btn btn-secondary" id="cook-modal-cancel">取消</button>
+        <button class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="recipes.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="recipes.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
