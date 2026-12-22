@@ -49,6 +49,7 @@ let inventory = loadJson(STORAGE_KEY, []);
 let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
 let presets = loadPresets();
 let pendingCookRecipe = null;
+let pendingNewItem = null;
 let categoryTouched = false;
 
 // 編輯中公仔狀態
@@ -117,6 +118,10 @@ const PANTRY_KEYS = ["麵包", "方包", "多士", "牛角包", "餐包", "貝�
 const MEAT_KEYS = ["豬", "牛", "雞", "鴨", "魚", "蝦", "蟹", "肉", "排骨", "丸", "腸"];
 const SEASON_KEYS = ["飯", "粉", "薯仔", "馬鈴薯", "豉油", "蠔油", "油", "鹽", "糖", "醋", "醬", "胡椒"];
 
+function roundQty(num) {
+  return Math.round(Number(num) * 100) / 100;
+}
+
 function detectCategoryByName(name) {
   if (FREEZER_KEYS.some((k) => name.includes(k))) return "冷凍區";
   if (DRINK_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
@@ -154,6 +159,12 @@ function shelfKeyToCategory(shelfKey) {
   if (shelfKey === "fresh") return "蔬果/菌藥";
   if (shelfKey === "pantry") return "室溫乾糧";
   return "調味/澱粉/飲料";
+}
+
+function shelfKeyToLabel(shelfKey) {
+  const catKey = shelfKeyToCategory(shelfKey);
+  const found = CAT_ORDER.find((c) => c.key === catKey);
+  return found ? found.label : catKey;
 }
 
 function getBuiltInEmoji(name, shelfKey) {
@@ -251,6 +262,15 @@ const resetIconBtn = document.getElementById("reset-icon-btn");
 const emojiPalette = document.getElementById("emoji-palette");
 const rememberIconChk = document.getElementById("remember-icon-chk");
 
+// 彈窗 - 重複同名食材選擇
+const dupModal = document.getElementById("dup-modal");
+const dupModalBackdrop = document.getElementById("dup-modal-backdrop");
+const dupModalTitle = document.getElementById("dup-modal-title");
+const dupModalDesc = document.getElementById("dup-modal-desc");
+const dupExistingList = document.getElementById("dup-existing-list");
+const dupSeparateBtn = document.getElementById("dup-separate-btn");
+const dupCancelBtn = document.getElementById("dup-cancel-btn");
+
 // 彈窗 - 管理常用食材
 const presetModal = document.getElementById("preset-modal");
 const presetModalBox = document.getElementById("preset-modal-box");
@@ -308,6 +328,13 @@ recommendModalClose.addEventListener("click", closeRecommendModal);
 
 itemModalBackdrop.addEventListener("click", closeItemModal);
 itemModalCancel.addEventListener("click", closeItemModal);
+
+dupModalBackdrop.addEventListener("click", closeDupModal);
+dupCancelBtn.addEventListener("click", closeDupModal);
+dupSeparateBtn.addEventListener("click", () => {
+  if (!pendingNewItem) return;
+  createNewInventorySlot(pendingNewItem, true);
+});
 
 managePresetsBtn.addEventListener("click", openPresetModal);
 presetModalBackdrop.addEventListener("click", closePresetModal);
@@ -448,45 +475,39 @@ itemForm.addEventListener("submit", (e) => {
     customImg: currentCustomImg,
     useBuiltInIcon: resetRequested
   };
+  const rememberIcon = rememberIconChk.checked;
 
-  if (rememberIconChk.checked) {
-    if (isSafeDataImage(currentCustomImg)) {
-      customIcons[name] = { type: "img", value: currentCustomImg };
-    } else if (currentCustomEmoji) {
-      customIcons[name] = { type: "emoji", value: currentCustomEmoji };
-    } else if (resetRequested) {
-      delete customIcons[name];
-    }
-    saveJson(CUSTOM_ICONS_KEY, customIcons, "自定圖片太多，儲存空間已滿，請刪除部分舊圖片");
-    renderPresetOptions();
-  }
-
-  let savedOk = false;
+  // 編輯現有食材：直接儲存
   if (id) {
     const idx = inventory.findIndex((x) => x.id === id);
     if (idx > -1) {
       const prev = inventory[idx];
-      inventory[idx] = { ...prev, name, category, qty, unit, expiry, ...iconFields };
-      savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-      if (savedOk) showToast(`已更新「${name}」`);
-      else inventory[idx] = prev;
+      inventory[idx] = { ...prev, name, category, qty: roundQty(qty), unit, expiry, ...iconFields };
+      const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+      if (savedOk) {
+        if (rememberIcon) {
+          applyRememberIcon(name, currentCustomImg, currentCustomEmoji, resetRequested);
+        }
+        showToast(`已更新「${name}」`);
+        closeItemModal();
+        renderFridge();
+      } else {
+        inventory[idx] = prev;
+      }
     }
-  } else {
-    const newItem = { id: Date.now().toString(), name, category, qty, unit, expiry, ...iconFields };
-    inventory.push(newItem);
-    savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-    if (savedOk) {
-      const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
-      showToast(`已將「${name}」放入${place}！`);
-    } else {
-      inventory.pop();
-    }
+    return;
   }
 
-  if (savedOk) {
-    closeItemModal();
-    renderFridge();
+  // 新增食材：檢查有冇同名食材
+  const payload = { name, category, qty: roundQty(qty), unit, expiry, ...iconFields, rememberIcon };
+  const matches = findDuplicateItems(name);
+  if (matches.length > 0) {
+    pendingNewItem = payload;
+    openDupModal(payload, matches);
+    return;
   }
+
+  createNewInventorySlot(payload, false);
 });
 
 deleteItemBtn.addEventListener("click", () => {
@@ -498,6 +519,187 @@ deleteItemBtn.addEventListener("click", () => {
   renderFridge();
   showToast("已從庫存拎走");
 });
+
+function applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon) {
+  const hadKey = Object.prototype.hasOwnProperty.call(customIcons, name);
+  const prevIcon = customIcons[name];
+  let changed = false;
+
+  if (isSafeDataImage(customImg)) {
+    customIcons[name] = { type: "img", value: customImg };
+    changed = true;
+  } else if (customEmoji) {
+    customIcons[name] = { type: "emoji", value: customEmoji };
+    changed = true;
+  } else if (useBuiltInIcon && hadKey) {
+    delete customIcons[name];
+    changed = true;
+  }
+
+  if (!changed) return true;
+
+  const ok = saveJson(CUSTOM_ICONS_KEY, customIcons, "自定圖片太多，儲存空間已滿，請刪除部分舊圖片");
+  if (!ok) {
+    if (hadKey) customIcons[name] = prevIcon;
+    else delete customIcons[name];
+  } else {
+    renderPresetOptions();
+  }
+  return ok;
+}
+
+function findDuplicateItems(name) {
+  const key = name.trim().toLowerCase();
+  return inventory
+    .filter((x) => (x.name || "").trim().toLowerCase() === key)
+    .sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+}
+
+function openDupModal(payload, matches) {
+  dupModalTitle.textContent = `已經有「${payload.name}」`;
+  if (matches.length === 1) {
+    dupModalDesc.textContent = "你想直接加落現有數量，定係分開新開一格？";
+  } else {
+    dupModalDesc.textContent = `現有 ${matches.length} 格同名食材，可以揀加落邊一格，或者分開新開一格：`;
+  }
+
+  dupExistingList.innerHTML = "";
+  matches.forEach((existing) => {
+    const card = document.createElement("div");
+    card.className = "dup-option-card";
+
+    const head = document.createElement("div");
+    head.className = "dup-option-head";
+
+    const iconWrap = document.createElement("div");
+    iconWrap.className = "dup-option-icon";
+    iconWrap.appendChild(createIconNode(resolveIcon(existing), "", ""));
+    head.appendChild(iconWrap);
+
+    const textWrap = document.createElement("div");
+    const titleEl = document.createElement("div");
+    titleEl.className = "dup-option-title";
+    titleEl.textContent = `${existing.name}（${existing.qty} ${existing.unit || "份"}）`;
+
+    const metaEl = document.createElement("div");
+    metaEl.className = "dup-option-meta";
+    metaEl.textContent = `${shelfKeyToLabel(getShelfKey(existing))}・到期：${existing.expiry}`;
+    textWrap.appendChild(titleEl);
+    textWrap.appendChild(metaEl);
+    head.appendChild(textWrap);
+    card.appendChild(head);
+
+    const nextQty = roundQty(Number(existing.qty) + Number(payload.qty));
+    const unitLabel = existing.unit || "份";
+    const newUnitLabel = payload.unit || "份";
+
+    let expiryNote = `保留原有到期日 ${existing.expiry}`;
+    if (!existing.expiry || payload.expiry < existing.expiry) {
+      expiryNote = `改用較早到期日 ${payload.expiry}`;
+    } else if (payload.expiry > existing.expiry) {
+      expiryNote = `保留較早到期日 ${existing.expiry}`;
+    }
+
+    const noteEl = document.createElement("div");
+    noteEl.className = "dup-option-note";
+    noteEl.textContent = `合併後變 ${nextQty} ${unitLabel}・${expiryNote}（保留此格公仔）`;
+    card.appendChild(noteEl);
+
+    if (unitLabel !== newUnitLabel) {
+      const warnEl = document.createElement("div");
+      warnEl.className = "dup-option-warn";
+      warnEl.textContent = `⚠️ 單位唔同：現有「${unitLabel}」、新輸入「${newUnitLabel}」`;
+      card.appendChild(warnEl);
+    }
+
+    const mergeBtn = document.createElement("button");
+    mergeBtn.type = "button";
+    mergeBtn.className = "btn btn-primary btn-sm dup-merge-btn";
+    mergeBtn.textContent = `加落現有數量（變 ×${nextQty} ${unitLabel}）`;
+    mergeBtn.addEventListener("click", () => mergeIntoExistingSlot(existing.id));
+    card.appendChild(mergeBtn);
+
+    dupExistingList.appendChild(card);
+  });
+
+  dupModal.classList.remove("hidden");
+}
+
+function closeDupModal() {
+  pendingNewItem = null;
+  dupModal.classList.add("hidden");
+}
+
+function createNewInventorySlot(payload, isSeparate) {
+  const { name, category, qty, unit, expiry, customEmoji, customImg, useBuiltInIcon, rememberIcon } = payload;
+  const newItem = {
+    id: Date.now().toString(),
+    name,
+    category,
+    qty: roundQty(qty),
+    unit,
+    expiry,
+    customEmoji,
+    customImg,
+    useBuiltInIcon
+  };
+  inventory.push(newItem);
+  const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+  if (!savedOk) {
+    inventory.pop();
+    return false;
+  }
+
+  if (rememberIcon) {
+    applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon);
+  }
+
+  const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
+  showToast(isSeparate ? `已另開一格將「${name}」放入${place}！` : `已將「${name}」放入${place}！`);
+  closeDupModal();
+  closeItemModal();
+  renderFridge();
+  return true;
+}
+
+function mergeIntoExistingSlot(targetId) {
+  if (!pendingNewItem) return;
+  const idx = inventory.findIndex((x) => x.id === targetId);
+  if (idx === -1) {
+    closeDupModal();
+    return;
+  }
+
+  const prev = inventory[idx];
+  const addedQty = roundQty(pendingNewItem.qty);
+  const nextQty = roundQty(Number(prev.qty) + addedQty);
+  const nextExpiry = !prev.expiry || (pendingNewItem.expiry && pendingNewItem.expiry < prev.expiry)
+    ? pendingNewItem.expiry
+    : prev.expiry;
+
+  inventory[idx] = { ...prev, qty: nextQty, expiry: nextExpiry };
+  const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+  if (!savedOk) {
+    inventory[idx] = prev;
+    return;
+  }
+
+  if (pendingNewItem.rememberIcon) {
+    applyRememberIcon(
+      pendingNewItem.name,
+      pendingNewItem.customImg,
+      pendingNewItem.customEmoji,
+      pendingNewItem.useBuiltInIcon
+    );
+  }
+
+  const unitLabel = prev.unit || "份";
+  const mergedName = prev.name;
+  closeDupModal();
+  closeItemModal();
+  renderFridge();
+  showToast(`已將 +${addedQty} 併入「${mergedName}」，現共 ${nextQty} ${unitLabel}！`);
+}
 
 function loadJson(key, fallback) {
   try {
@@ -733,6 +935,7 @@ function closeRecommendModal() {
 
 function openItemModal(item) {
   categoryTouched = false;
+  pendingNewItem = null;
   presetSelect.value = "";
   rememberIconChk.checked = false;
 
@@ -949,7 +1152,7 @@ function openCookModal(evaluatedItem) {
   cookDeductList.innerHTML = "";
 
   evaluatedItem.have.forEach((h) => {
-    const after = Math.max(0, h.matched.qty - h.qty);
+    const after = Math.max(0, roundQty(Number(h.matched.qty) - Number(h.qty)));
     const li = document.createElement("li");
 
     const left = document.createElement("span");
@@ -978,7 +1181,7 @@ function confirmCook() {
   pendingCookRecipe.have.forEach((h) => {
     const idx = inventory.findIndex((i) => i.id === h.matched.id);
     if (idx > -1) {
-      const nextQty = inventory[idx].qty - h.qty;
+      const nextQty = roundQty(Number(inventory[idx].qty) - Number(h.qty));
       if (nextQty <= 0) inventory.splice(idx, 1);
       else inventory[idx].qty = nextQty;
     }
