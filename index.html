@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>煮乜好・小雪櫃</title>
+  <title>小雪櫃</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -17,7 +17,6 @@
     <!-- 免開門 4 格遊戲化雪櫃 -->
     <section class="fridge-stage" aria-label="我個雪櫃">
       <div class="fridge">
-        <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或改公仔</div>
 
         <!-- 調味／澱粉／飲料 -->
         <div class="shelf shelf-season">
@@ -37,7 +36,6 @@
             <span class="memo-tape" aria-hidden="true"></span>
             <span class="memo-title">📝 買餸 Memo</span>
             <span class="memo-summary" id="memo-summary">0 樣食材・全部新鮮</span>
-            <span class="memo-cta">輕按記新餸</span>
           </button>
 
           <button type="button" class="magnet-btn" id="open-recommend-btn" aria-label="打開菜式推介">
@@ -64,9 +62,9 @@
 
     <div class="legend">
       <span><i class="dot dot-ok"></i> 新鮮</span>
-      <span><i class="dot dot-warn"></i> 3日內快到期（輕震）</span>
+      <span><i class="dot dot-warn"></i> 3日內到期</span>
       <span><i class="dot dot-danger"></i> 今日到期</span>
-      <span><i class="dot dot-expired"></i> 已過期（灰色）</span>
+      <span><i class="dot dot-expired"></i> 已過期</span>
     </div>
   </main>
 
@@ -86,7 +84,6 @@
           <button type="button" class="btn-manage btn-ai-gear" id="ai-settings-btn">⚙️ 設定</button>
         </div>
         <p id="ai-config-status" class="ai-status-line"></p>
-        <p class="hint">只傳送食材名、數量、位置同到期日（唔會傳送自定圖片）。</p>
 
         <div class="ai-chips" id="ai-pref-chips">
           <button type="button" class="ai-chip active" data-pref="清快到期">清快到期</button>
