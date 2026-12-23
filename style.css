@@ -1,13 +1,351 @@
-/* 雪櫃食材：今日到期（紅）vs 已過期（灰） */
+/* =========================================================
+   煮乜好・雪櫃庫存管家（完整 style.css）
+   ========================================================= */
+
+:root {
+  --bg: #f3efe6;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --text: #1f2937;
+  --text-muted: #6b7280;
+  --border: #e5e7eb;
+
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --danger-border: #fca5a5;
+
+  --warn-bg: #fffbeb;
+  --warn-border: #f59e0b;
+  --warn-text: #b45309;
+
+  --expired-bg: #e5e7eb;
+  --expired-border: #9ca3af;
+  --expired-text: #6b7280;
+
+  --pantry-bg: #faf3e4;
+  --pantry-border: #e6d5b8;
+  --pantry-accent: #92623a;
+
+  --fridge-bg: #eef7fb;
+  --fridge-border: #c5dfec;
+  --fridge-shelf-bg: #ffffff;
+  --fridge-accent: #0f6282;
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------
+   版面外框 & 頂部列
+   --------------------------------------------------------- */
+.app-shell {
+  max-width: 820px;
+  margin: 0 auto;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+}
+
+.top-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.top-actions {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+/* Memo 便利貼按鈕（新增食材） */
+.memo-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #f0d77a;
+  background: linear-gradient(180deg, #fffbe0 0%, #fef3b3 100%);
+  color: #42330c;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  font-family: inherit;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.memo-btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.memo-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.memo-summary {
+  font-size: 0.78rem;
+  color: #785f1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* 雪櫃磁石按鈕（AI 菜式推介 & 我嘅食譜） */
+.magnet-btn {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #1d4ed8;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 0.94rem;
+  font-weight: 700;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.magnet-btn:hover {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+}
+
+.magnet-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.magnet-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* ---------------------------------------------------------
+   儲物櫃 & 雪櫃主體
+   --------------------------------------------------------- */
+.storage-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.storage-card {
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.pantry-section {
+  background: var(--pantry-bg);
+  border: 2px solid var(--pantry-border);
+}
+
+.pantry-section .shelf-header h2 {
+  color: var(--pantry-accent);
+}
+
+.fridge-section {
+  background: var(--fridge-bg);
+  border: 2.5px solid var(--fridge-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shelf {
+  background: var(--fridge-shelf-bg);
+  border: 1.5px solid #d7e8f1;
+  border-radius: 14px;
+  padding: 11px;
+}
+
+.shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.shelf-header h2 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--fridge-accent);
+}
+
+.shelf-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+
+.shelf-empty {
+  grid-column: 1 / -1;
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #94a3b8;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------------------------------------------------------
+   食材小公仔卡片
+   --------------------------------------------------------- */
+.food-sprite {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 82px;
+  padding: 10px 6px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.food-sprite:hover {
+  transform: translateY(-1px);
+  border-color: #93c5fd;
+}
+
+.food-sprite:active {
+  transform: scale(0.97);
+}
+
+.food-qty {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 22px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.food-emoji {
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+
+.food-custom-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  display: block;
+}
+
+.food-name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #1f2937;
+  text-align: center;
+  line-height: 1.25;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+/* 快到期（1–3 日）：橙黃提示 */
+.food-sprite.soon {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.food-sprite.soon .food-qty {
+  background: #d97706;
+}
+
+/* 今日到期：紅色醒目提示 */
 .food-sprite.due-today {
-  background: #fef2f2;
+  background: var(--danger-bg);
   border-color: #ef4444;
 }
 
+.food-sprite.due-today .food-qty {
+  background: #dc2626;
+}
+
+/* 已過期（昨日或之前）：灰色處理 */
 .food-sprite.expired {
-  background: #e5e7eb;
-  border-color: #9ca3af;
-  color: #6b7280;
+  background: var(--expired-bg);
+  border-color: var(--expired-border);
+  color: var(--expired-text);
 }
 
 .food-sprite.expired .food-emoji,
@@ -17,7 +355,7 @@
 }
 
 .food-sprite.expired .food-name {
-  color: #6b7280;
+  color: var(--expired-text);
 }
 
 .food-sprite.expired .food-qty {
@@ -45,6 +383,468 @@
   color: #b91c1c;
 }
 
+/* ---------------------------------------------------------
+   共用按鈕
+   --------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.btn-sm {
+  padding: 7px 11px;
+  font-size: 0.84rem;
+}
+
+.btn-xs {
+  padding: 5px 9px;
+  font-size: 0.78rem;
+}
+
+/* ---------------------------------------------------------
+   彈窗（Modal）
+   --------------------------------------------------------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.modal-box {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.modal-box-wide {
+  max-width: 580px;
+}
+
+.modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-close:hover {
+  background: #e2e8f0;
+}
+
+.modal-body {
+  padding: 14px 16px 18px;
+}
+
+.modal-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #475569;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.modal-actions-split {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-actions-right {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------
+   表單元素
+   --------------------------------------------------------- */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-row {
+  display: flex;
+  gap: 10px;
+}
+
+.form-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.form-group-narrow {
+  flex: 0 0 96px;
+}
+
+.form-group > label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.text-input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px; /* 防止 iOS Safari 撳輸入框時自動放大 */
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.text-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.preset-select-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.preset-select-row .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.preset-select-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: #475569;
+  cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+/* ---------------------------------------------------------
+   公仔圖示編輯器
+   --------------------------------------------------------- */
+.icon-editor {
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  gap: 9px;
+}
+
+.icon-editor-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-preview {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1.5px dashed #cbd5e1;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  overflow: hidden;
+}
+
+.icon-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.icon-editor-inputs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.icon-editor-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.file-upload-btn {
+  margin: 0;
+  cursor: pointer;
+}
+
+.emoji-palette {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.emoji-pick-btn {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emoji-pick-btn:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.mini-icon-img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------
+   AI 配菜面板
+   --------------------------------------------------------- */
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: #f0f9ff;
+  border: 1.5px solid #bae6fd;
+  margin-bottom: 16px;
+}
+
+.ai-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-panel-head h3,
+.section-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0c4a6e;
+}
+
+.section-head {
+  margin-bottom: 9px;
+}
+
+.section-head h3 {
+  color: #0f172a;
+}
+
+.ai-config-status {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.8rem;
+}
+
+.ai-config-status.ready {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.ai-pref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-chip.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.ai-ask-btn {
+  width: 100%;
+  padding: 11px 14px;
+}
+
+.ai-result-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.ai-loading {
+  padding: 14px 12px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1px dashed #7dd3fc;
+  color: #0369a1;
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.ai-error {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: #b91c1c;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.ai-raw-text {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* AI 結果頂部已過期總提醒條 */
 .ai-expired-banner {
   padding: 9px 11px;
@@ -54,13 +854,33 @@
   color: #4b5563;
   font-size: 0.82rem;
   line-height: 1.45;
-  margin-bottom: 10px;
 }
 
-/* 卡片已過期標籤、提示與底色 */
-.badge-expired {
-  background: #e5e7eb;
-  color: #4b5563;
+/* ---------------------------------------------------------
+   AI 建議食譜卡 & 我嘅食譜清單
+   --------------------------------------------------------- */
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recipe-card {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.recipe-card.due-today {
+  border-color: #f87171;
+  background: #fef2f2;
+}
+
+.recipe-card.urgent {
+  border-color: #fbbf24;
+  background: #fffbeb;
 }
 
 .recipe-card.has-expired,
@@ -69,8 +889,67 @@
   background: #f8fafc;
 }
 
+.recipe-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.recipe-top h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ai-badge-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-today {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.badge-accent {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.badge-expired {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.ing-group {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  margin-bottom: 4px;
+}
+
+.ing-have strong {
+  color: #15803d;
+}
+
+.ing-miss strong {
+  color: #b45309;
+}
+
 .expired-card-note {
-  margin: -3px 0 9px;
+  margin: -2px 0 9px;
   padding: 6px 9px;
   border-radius: 8px;
   background: #e5e7eb;
@@ -79,7 +958,6 @@
   line-height: 1.4;
 }
 
-/* 卡片底部按鈕列（扣庫存 + 加入食譜 / 移除） */
 .recipe-actions {
   display: flex;
   gap: 7px;
@@ -104,7 +982,7 @@
 
 .saved-recipes-empty {
   padding: 16px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px dashed #cbd5e1;
   background: #f8fafc;
   color: #64748b;
@@ -113,7 +991,198 @@
   text-align: center;
 }
 
-/* 扣庫存彈窗內嘅到期／過期標籤 */
+/* ---------------------------------------------------------
+   重複同名食材彈窗
+   --------------------------------------------------------- */
+.dup-existing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.dup-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: #f8fafc;
+}
+
+.dup-option-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dup-option-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  overflow: hidden;
+}
+
+.dup-option-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dup-option-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dup-option-meta {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.dup-option-note {
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.dup-option-warn {
+  font-size: 0.78rem;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.dup-merge-btn {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------
+   管理常用食材彈窗
+   --------------------------------------------------------- */
+.preset-form {
+  padding: 11px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.preset-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.preset-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.preset-item-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.preset-item-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.preset-item-text {
+  min-width: 0;
+}
+
+.preset-item-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.preset-item-meta {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.preset-item-actions {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------
+   確認煮餸（扣庫存）彈窗
+   --------------------------------------------------------- */
+.deduct-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.deduct-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: #f8fafc;
+}
+
+.deduct-row.is-skipped {
+  opacity: 0.58;
+  background: #f3f4f6;
+}
+
+.deduct-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deduct-check-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.deduct-checkbox {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
 .deduct-expiry-tag {
   padding: 1px 6px;
   border-radius: 999px;
@@ -130,4 +1199,149 @@
 .deduct-expiry-tag.is-today {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+.deduct-preview {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.deduct-preview.is-depleted,
+.deduct-preview.is-over {
+  color: #b91c1c;
+}
+
+.deduct-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deduct-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.deduct-step-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.deduct-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.deduct-qty-input {
+  width: 64px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.deduct-unit {
+  font-size: 0.82rem;
+  color: #475569;
+  margin-left: 2px;
+}
+
+.deduct-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.deduct-chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deduct-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* ---------------------------------------------------------
+   提示訊息（Toast）
+   --------------------------------------------------------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 200;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------
+   桌面／大螢幕微調
+   --------------------------------------------------------- */
+@media (min-width: 640px) {
+  .top-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .top-actions {
+    flex: 0 0 auto;
+    min-width: 340px;
+  }
+
+  .shelf-items {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 10px;
+  }
+
+  .emoji-palette {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .emoji-palette {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .form-group-narrow {
+    flex: 0 0 80px;
+  }
 }
