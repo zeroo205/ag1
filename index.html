@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>今晚食乜餸・小雪櫃</title>
+  <title>小雪櫃</title>
   <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body>
@@ -31,7 +31,7 @@
           <div class="shelf-items" id="shelf-dairy"></div>
         </div>
 
-        <!-- 中間腰線：左 Memo 紙（新增）+ 右 冰箱貼（今晚推介） -->
+        <!-- 中間腰線：左 Memo 紙（新增）+ 右 冰箱貼（推介） -->
         <div class="memo-divider">
           <button type="button" class="memo-pad" id="open-add-btn" aria-label="按 Memo 紙記錄買咗嘅餸">
             <span class="memo-tape" aria-hidden="true"></span>
@@ -40,10 +40,10 @@
             <span class="memo-cta">輕按記新餸</span>
           </button>
 
-          <button type="button" class="magnet-btn" id="open-recommend-btn" aria-label="打開今晚推介">
+          <button type="button" class="magnet-btn" id="open-recommend-btn" aria-label="打開食譜推介">
             <span class="magnet-dot hidden" id="magnet-dot" aria-hidden="true"></span>
             <span class="magnet-icon">🍽️</span>
-            <span class="magnet-text">今晚推介</span>
+            <span class="magnet-text">食譜推介</span>
           </button>
         </div>
 
@@ -64,28 +64,27 @@
 
     <div class="legend">
       <span><i class="dot dot-ok"></i> 新鮮</span>
-      <span><i class="dot dot-warn"></i> 3日內快到期（輕震）</span>
-      <span><i class="dot dot-danger"></i> 已過期（閃紅）</span>
+      <span><i class="dot dot-warn"></i> 3日內到期</span>
+      <span><i class="dot dot-danger"></i> 已過期</span>
     </div>
   </main>
 
-  <!-- 今晚推介彈窗 -->
+  <!-- 食譜推介彈窗 -->
   <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
     <div class="modal-backdrop" id="recommend-modal-backdrop"></div>
     <div class="modal-box modal-tall">
       <div class="modal-header-sticky">
-        <h2 id="recommend-modal-title">🍽️ 今晚推介</h2>
+        <h2 id="recommend-modal-title">🍽️ 推介</h2>
         <button type="button" class="icon-close-btn" id="recommend-modal-close" aria-label="關閉">✕</button>
       </div>
 
       <!-- AI 智慧度菜區（放最頂，經 Cloudflare Worker 代理） -->
-      <section class="ai-panel" aria-label="AI 幫我度今晚食乜">
+      <section class="ai-panel" aria-label="AI建議">
         <div class="ai-header">
-          <h3>🤖 AI 幫我度今晚食乜</h3>
+          <h3>🤖 AI建議</h3>
           <button type="button" class="btn-manage btn-ai-gear" id="ai-settings-btn">⚙️ 設定</button>
         </div>
         <p id="ai-config-status" class="ai-status-line"></p>
-        <p class="hint">只傳送食材名、數量、位置同到期日（唔會傳送自定圖片）。</p>
 
         <div class="ai-chips" id="ai-pref-chips">
           <button type="button" class="ai-chip active" data-pref="清快到期">清快到期</button>
@@ -98,37 +97,9 @@
 
         <input type="text" id="ai-note-input" class="ai-note-input" maxlength="100" placeholder="備註（可選）：例如唔想食辣、想用氣炸鍋" />
 
-        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問 AI 今晚煮乜</button>
+        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問AI</button>
         <div id="ai-result-area" class="ai-result-area hidden"></div>
       </section>
-
-      <div class="nutrition-panel">
-        <h3>🥗 離線營養均衡檢查</h3>
-        <p class="hint">按你現有優先離線菜式分析（包括雪櫃同室溫庫存）：</p>
-        <div class="nutrition-bars">
-          <div class="nut-item" id="nut-protein">
-            <span class="nut-label">蛋白質</span>
-            <span class="nut-status">檢查中</span>
-          </div>
-          <div class="nut-item" id="nut-veg">
-            <span class="nut-label">蔬菜</span>
-            <span class="nut-status">檢查中</span>
-          </div>
-          <div class="nut-item" id="nut-carb">
-            <span class="nut-label">澱粉</span>
-            <span class="nut-status">檢查中</span>
-          </div>
-        </div>
-        <p id="nutrition-advice" class="advice-text"></p>
-      </div>
-
-      <div class="section-header">
-        <h3>離線常備食譜（後備）</h3>
-        <span class="badge badge-accent">優先清快到期</span>
-      </div>
-      <div id="recipe-list" class="recipe-list"></div>
-    </div>
-  </div>
 
   <!-- AI 代理設定彈窗（網址與密碼只存本機 localStorage） -->
   <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
@@ -320,7 +291,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="recipes.js?v=12"></script>
   <script src="app.js?v=12"></script>
 </body>
 </html>
