@@ -1,365 +1,296 @@
-<!doctype html>
-<html lang="zh-Hant-HK">
+<!DOCTYPE html>
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>煮乜好・雪櫃庫存管家</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小雪櫃</title>
+  <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="top-bar">
-      <div class="brand">
-        <h1>🧊 煮乜好</h1>
-        <p class="subtitle">睇住雪櫃有乜，決定下一餐</p>
+  <main class="container">
+    <!-- 雪櫃外上面：室溫儲物櫃 -->
+    <section class="pantry-box" aria-label="室溫儲物櫃">
+      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
+      <div class="shelf-items" id="shelf-pantry"></div>
+    </section>
+
+    <!-- 免開門 4 格遊戲化雪櫃 -->
+    <section class="fridge-stage" aria-label="我個雪櫃">
+      <div class="fridge">
+        <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或改公仔</div>
+
+        <!-- 調味／澱粉／飲料 -->
+        <div class="shelf shelf-season">
+          <div class="shelf-label">調味／澱粉／飲料</div>
+          <div class="shelf-items" id="shelf-season"></div>
+        </div>
+
+        <!-- 蛋奶／豆腐 -->
+        <div class="shelf shelf-dairy">
+          <div class="shelf-label">蛋奶／豆腐</div>
+          <div class="shelf-items" id="shelf-dairy"></div>
+        </div>
+
+        <!-- 中間腰線：左 Memo 紙（新增）+ 右 冰箱貼（推介） -->
+        <div class="memo-divider">
+          <button type="button" class="memo-pad" id="open-add-btn" aria-label="按 Memo 紙記錄買咗嘅餸">
+            <span class="memo-tape" aria-hidden="true"></span>
+            <span class="memo-title">📝 買餸 Memo</span>
+            <span class="memo-summary" id="memo-summary">0 樣食材・全部新鮮</span>
+            <span class="memo-cta">輕按記新餸</span>
+          </button>
+
+          <button type="button" class="magnet-btn" id="open-recommend-btn" aria-label="打開食譜推介">
+            <span class="magnet-dot hidden" id="magnet-dot" aria-hidden="true"></span>
+            <span class="magnet-icon">🍽️</span>
+            <span class="magnet-text">食譜推介</span>
+          </button>
+        </div>
+
+        <!-- 冷凍（肉類／米飯／雪糕） -->
+        <div class="shelf shelf-freezer">
+          <div class="shelf-label">冷凍：肉類／米飯／雪糕</div>
+          <div class="shelf-items" id="shelf-freezer"></div>
+        </div>
+
+        <!-- 蔬果/菌藥 -->
+        <div class="shelf shelf-fresh drawer">
+          <div class="shelf-label">蔬果/菌藥</div>
+          <div class="shelf-items" id="shelf-fresh"></div>
+          <div class="drawer-handle" aria-hidden="true"></div>
+        </div>
       </div>
+    </section>
 
-      <div class="top-actions">
-        <button type="button" id="open-add-btn" class="memo-btn">
-          <span class="memo-title">📝 記低買咗嘅餸</span>
-          <span id="memo-summary" class="memo-summary">未有食材紀錄</span>
-        </button>
-
-        <button type="button" id="open-recommend-btn" class="magnet-btn">
-          <span class="magnet-label">✨ 菜式推介</span>
-          <span id="magnet-dot" class="magnet-dot hidden" aria-hidden="true"></span>
-        </button>
-      </div>
-    </header>
-
-    <main class="storage-layout">
-      <!-- 室溫儲物櫃 -->
-      <section class="storage-card pantry-section">
-        <div class="shelf-header">
-          <h2>室溫：麵包／意粉／乾糧</h2>
-        </div>
-        <div id="shelf-pantry" class="shelf-items"></div>
-      </section>
-
-      <!-- 雪櫃主體 -->
-      <section class="storage-card fridge-section">
-        <div class="shelf">
-          <div class="shelf-header">
-            <h2>調味／澱粉／飲料</h2>
-          </div>
-          <div id="shelf-season" class="shelf-items"></div>
-        </div>
-
-        <div class="shelf">
-          <div class="shelf-header">
-            <h2>蛋奶／豆腐</h2>
-          </div>
-          <div id="shelf-dairy" class="shelf-items"></div>
-        </div>
-
-        <div class="shelf">
-          <div class="shelf-header">
-            <h2>冷凍：肉類／米飯／雪糕</h2>
-          </div>
-          <div id="shelf-freezer" class="shelf-items"></div>
-        </div>
-
-        <div class="shelf">
-          <div class="shelf-header">
-            <h2>蔬果／菌藥</h2>
-          </div>
-          <div id="shelf-fresh" class="shelf-items"></div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- 彈窗 1：AI 智慧度菜與我嘅食譜 -->
-  <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
-    <div id="recommend-modal-backdrop" class="modal-backdrop"></div>
-    <div class="modal-box modal-box-wide">
-      <div class="modal-header">
-        <h2 id="recommend-modal-title">🍳 煮乜好</h2>
-        <button type="button" id="recommend-modal-close" class="modal-close" aria-label="關閉">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <section class="ai-panel">
-          <div class="ai-panel-head">
-            <h3>🤖 問 AI 幫你配菜</h3>
-            <button type="button" id="ai-settings-btn" class="btn btn-secondary btn-xs">⚙️ 設定</button>
-          </div>
-
-          <div id="ai-config-status" class="ai-config-status">
-            未設定 Worker 網址，請先撳右上角「⚙️ 設定」貼上你嘅網址
-          </div>
-
-          <div id="ai-pref-chips" class="ai-pref-chips">
-            <button type="button" class="ai-chip" data-pref="快手15分鐘">快手15分鐘</button>
-            <button type="button" class="ai-chip" data-pref="清淡少油">清淡少油</button>
-            <button type="button" class="ai-chip" data-pref="一鍋到底">一鍋到底</button>
-            <button type="button" class="ai-chip" data-pref="開胃下飯">開胃下飯</button>
-            <button type="button" class="ai-chip" data-pref="簡單家常">簡單家常</button>
-            <button type="button" class="ai-chip" data-pref="湯麵/飯類">湯麵／飯類</button>
-          </div>
-
-          <input
-            type="text"
-            id="ai-note-input"
-            class="text-input"
-            maxlength="120"
-            placeholder="額外備註（例如：唔食辣、一人份、唔想開火…）"
-          >
-
-          <button type="button" id="ai-ask-btn" class="btn btn-primary ai-ask-btn">✨ 問 AI 煮乜好</button>
-
-          <div id="ai-result-area" class="ai-result-area hidden"></div>
-        </section>
-
-        <section class="saved-recipes-section">
-          <div class="section-head">
-            <h3>⭐ 我嘅食譜</h3>
-          </div>
-          <div id="recipe-list" class="recipe-list"></div>
-        </section>
-      </div>
+    <div class="legend">
+      <span><i class="dot dot-ok"></i> 新鮮</span>
+      <span><i class="dot dot-warn"></i> 3日內到期</span>
+      <span><i class="dot dot-danger"></i> 已過期</span>
     </div>
-  </div>
+  </main>
 
-  <!-- 彈窗 2：AI 代理設定 -->
-  <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
-    <div id="ai-settings-backdrop" class="modal-backdrop"></div>
-    <div class="modal-box">
-      <div class="modal-header">
-        <h2 id="ai-settings-title">⚙️ AI 代理設定</h2>
-        <button type="button" id="ai-settings-close" class="modal-close" aria-label="關閉">✕</button>
+  <!-- 食譜推介彈窗 -->
+  <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
+    <div class="modal-backdrop" id="recommend-modal-backdrop"></div>
+    <div class="modal-box modal-tall">
+      <div class="modal-header-sticky">
+        <h2 id="recommend-modal-title">🍽️ 推介</h2>
+        <button type="button" class="icon-close-btn" id="recommend-modal-close" aria-label="關閉">✕</button>
       </div>
 
-      <form id="ai-settings-form" class="modal-body form-stack">
-        <div class="form-group">
+      <!-- AI 智慧度菜區（放最頂，經 Cloudflare Worker 代理） -->
+      <section class="ai-panel" aria-label="AI建議">
+        <div class="ai-header">
+          <h3>🤖 AI建議</h3>
+          <button type="button" class="btn-manage btn-ai-gear" id="ai-settings-btn">⚙️ 設定</button>
+        </div>
+        <p id="ai-config-status" class="ai-status-line"></p>
+
+        <div class="ai-chips" id="ai-pref-chips">
+          <button type="button" class="ai-chip active" data-pref="清快到期">清快到期</button>
+          <button type="button" class="ai-chip" data-pref="20 分鐘內快手">20 分鐘內快手</button>
+          <button type="button" class="ai-chip" data-pref="湯水暖胃">湯水暖胃</button>
+          <button type="button" class="ai-chip" data-pref="低卡均衡">低卡均衡</button>
+          <button type="button" class="ai-chip" data-pref="一人份">一人份</button>
+          <button type="button" class="ai-chip" data-pref="兩人份">兩人份</button>
+        </div>
+
+        <input type="text" id="ai-note-input" class="ai-note-input" maxlength="100" placeholder="備註（可選）：例如唔想食辣、想用氣炸鍋" />
+
+        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問AI</button>
+        <div id="ai-result-area" class="ai-result-area hidden"></div>
+      </section>
+
+  <!-- AI 代理設定彈窗（網址與密碼只存本機 localStorage） -->
+  <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
+    <div class="modal-backdrop" id="ai-settings-backdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header-sticky">
+        <h2 id="ai-settings-title">⚙️ AI 代理設定</h2>
+        <button type="button" class="icon-close-btn" id="ai-settings-close" aria-label="關閉">✕</button>
+      </div>
+      <p class="modal-desc">呢啲設定<strong>只會存喺呢部手機瀏覽器</strong>，唔會上傳去 GitHub。真正嘅 OpenRouter API Key 係鎖喺你嘅 Cloudflare Worker 入面。</p>
+      <form id="ai-settings-form" class="item-form">
+        <div class="form-row">
           <label for="ai-worker-url">Cloudflare Worker 網址</label>
-          <input
-            type="url"
-            id="ai-worker-url"
-            class="text-input"
-            placeholder="https://your-worker.workers.dev"
-            required
-          >
+          <input type="url" id="ai-worker-url" placeholder="https://tonight-meal-ai.xxx.workers.dev" required />
         </div>
-
-        <div class="form-group">
-          <label for="ai-passcode">通關密碼（如 Worker 有設定 APP_PASSCODE）</label>
-          <input
-            type="password"
-            id="ai-passcode"
-            class="text-input"
-            placeholder="冇設密碼就留空"
-            autocomplete="off"
-          >
+        <div class="form-row">
+          <label for="ai-passcode">通關密碼（如 Worker 有設 APP_PASSCODE）</label>
+          <input type="password" id="ai-passcode" placeholder="冇設可留空" autocomplete="off" />
         </div>
-
-        <div class="modal-actions modal-actions-split">
-          <button type="button" id="ai-clear-btn" class="btn btn-danger btn-sm">清除設定</button>
-          <div class="modal-actions-right">
-            <button type="button" id="ai-settings-cancel" class="btn btn-secondary">取消</button>
-            <button type="submit" class="btn btn-primary">儲存設定</button>
-          </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="ai-clear-btn">清除設定</button>
+          <button type="button" class="btn btn-secondary" id="ai-settings-cancel">取消</button>
+          <button type="submit" class="btn btn-primary">儲存</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 彈窗 3：新增／編輯食材 -->
+  <!-- 新增 / 編輯食材彈窗 -->
   <div id="item-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
-    <div id="item-modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-backdrop" id="item-modal-backdrop"></div>
     <div class="modal-box">
-      <div class="modal-header">
-        <h2 id="item-modal-title">📝 記錄買咗嘅餸</h2>
-      </div>
+      <h3 id="item-modal-title">📝 記錄買咗嘅餸</h3>
+      <form id="item-form" class="item-form">
+        <input type="hidden" id="item-id" />
 
-      <form id="item-form" class="modal-body form-stack">
-        <input type="hidden" id="item-id">
-
-        <div class="form-group">
-          <label for="preset-select">快速選擇常用食材</label>
-          <div class="preset-select-row">
-            <select id="preset-select" class="text-input">
+        <!-- Preset 常用食材下拉選單 + 管理按鈕 -->
+        <div class="form-row">
+          <label for="preset-select">快選常用食材（可選）</label>
+          <div class="preset-row">
+            <select id="preset-select">
               <option value="">-- 揀常用食材 --</option>
             </select>
-            <button type="button" id="manage-presets-btn" class="btn btn-secondary btn-sm">管理</button>
+            <button type="button" class="btn-manage" id="manage-presets-btn">管理</button>
           </div>
-        </div>
-
-        <div class="form-group">
-          <label for="item-name">食材名稱</label>
-          <input type="text" id="item-name" class="text-input" placeholder="例如：忌廉芝士、番茄" maxlength="40" required>
-        </div>
-
-        <div class="form-group">
-          <label for="item-category">擺放位置／分類</label>
-          <select id="item-category" class="text-input">
-            <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
-            <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
-            <option value="蛋奶/豆腐">蛋奶／豆腐</option>
-            <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
-            <option value="蔬果/菌藥">蔬果/菌藥</option>
-          </select>
         </div>
 
         <div class="form-row">
-          <div class="form-group">
-            <label for="item-qty">數量</label>
-            <input type="number" id="item-qty" class="text-input" min="0.01" step="any" inputmode="decimal" value="1" required>
-          </div>
-          <div class="form-group">
-            <label for="item-unit">單位</label>
-            <input type="text" id="item-unit" class="text-input" list="unit-suggestions" maxlength="10" value="份" placeholder="份 / 盒 / 個">
-            <datalist id="unit-suggestions">
-              <option value="份"></option>
-              <option value="盒"></option>
-              <option value="包"></option>
-              <option value="支"></option>
-              <option value="罐"></option>
-              <option value="樽"></option>
-              <option value="袋"></option>
-              <option value="個"></option>
-              <option value="隻"></option>
-              <option value="片"></option>
-              <option value="條"></option>
-              <option value="塊"></option>
-              <option value="碗"></option>
-              <option value="杯"></option>
-            </datalist>
-          </div>
+          <label for="item-name">食材名稱（自動配公仔同擺放位置）</label>
+          <input type="text" id="item-name" placeholder="例如：麵包、意粉、汽水、雪糕、雞蛋" required />
         </div>
 
-        <div class="form-group">
-          <label for="item-expiry">到期日</label>
-          <input type="date" id="item-expiry" class="text-input" required>
-        </div>
-
-        <div class="form-group icon-editor">
-          <label>公仔圖示（選填）</label>
-          <div class="icon-editor-top">
-            <div id="icon-preview" class="icon-preview" aria-label="圖示預覽"></div>
-            <div class="icon-editor-inputs">
-              <input type="text" id="item-emoji-input" class="text-input" maxlength="8" placeholder="貼上 emoji">
-              <div class="icon-editor-btns">
-                <label class="btn btn-secondary btn-xs file-upload-btn">
-                  揀相片
-                  <input type="file" id="item-img-input" accept="image/*" hidden>
-                </label>
-                <button type="button" id="reset-icon-btn" class="btn btn-secondary btn-xs">重設預設</button>
+        <!-- 自定 / 修改公仔區塊 -->
+        <div class="form-row">
+          <label>食材公仔（可改 Emoji 或上傳自定圖片）</label>
+          <div class="icon-editor">
+            <div class="icon-preview" id="icon-preview" aria-label="公仔預覽"></div>
+            <div class="icon-controls">
+              <input type="text" id="item-emoji-input" maxlength="16" placeholder="輸入/貼上任意 Emoji" />
+              <div class="icon-btn-row">
+                <label class="mini-action-btn" for="item-img-input">📷 上傳圖片</label>
+                <input type="file" id="item-img-input" accept="image/*" class="hidden" />
+                <button type="button" class="mini-action-btn" id="reset-icon-btn">恢復預設</button>
               </div>
             </div>
           </div>
-          <div id="emoji-palette" class="emoji-palette"></div>
-          <label class="checkbox-label">
-            <input type="checkbox" id="remember-icon-chk">
-            記住呢個圖示，下次同類食材自動套用
+          <div class="emoji-palette" id="emoji-palette" aria-label="快選公仔圖示"></div>
+          <label class="remember-row">
+            <input type="checkbox" id="remember-icon-chk" />
+            <span>記住呢個公仔，下次同名食材自動套用</span>
           </label>
         </div>
 
-        <div class="modal-actions modal-actions-split">
-          <button type="button" id="delete-item-btn" class="btn btn-danger hidden">拎走食材</button>
-          <div class="modal-actions-right">
-            <button type="button" id="item-modal-cancel" class="btn btn-secondary">取消</button>
-            <button type="submit" id="item-submit-btn" class="btn btn-primary">放入雪櫃</button>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="item-category">擺放位置</label>
+            <select id="item-category">
+              <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
+              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
+              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">蔬果/菌藥</option>
+            </select>
           </div>
+          <div class="form-row">
+            <label for="item-qty">數量</label>
+            <input type="number" id="item-qty" min="0.5" step="0.5" value="1" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="item-unit">單位</label>
+            <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 罐" />
+          </div>
+          <div class="form-row">
+            <label for="item-expiry">到期日</label>
+            <input type="date" id="item-expiry" required />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger hidden" id="delete-item-btn">刪除</button>
+          <button type="button" class="btn btn-secondary" id="item-modal-cancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="item-submit-btn">放入雪櫃</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 彈窗 4：重複同名食材選擇 -->
+  <!-- 重複同名食材選擇彈窗 -->
   <div id="dup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
-    <div id="dup-modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-backdrop" id="dup-modal-backdrop"></div>
     <div class="modal-box">
-      <div class="modal-header">
-        <h2 id="dup-modal-title">已經有同名食材</h2>
-      </div>
-      <div class="modal-body form-stack">
-        <p id="dup-modal-desc" class="modal-desc"></p>
-        <div id="dup-existing-list" class="dup-existing-list"></div>
-        <div class="modal-actions">
-          <button type="button" id="dup-separate-btn" class="btn btn-secondary">分開新開一格</button>
-          <button type="button" id="dup-cancel-btn" class="btn btn-secondary">取消</button>
-        </div>
+      <h3 id="dup-modal-title">已經有同名食材</h3>
+      <p class="modal-desc" id="dup-modal-desc"></p>
+      <div id="dup-existing-list" class="dup-list"></div>
+      <div class="dup-actions">
+        <button type="button" class="btn btn-separate" id="dup-separate-btn">分開新開一格</button>
+        <button type="button" class="btn btn-secondary" id="dup-cancel-btn">取消</button>
       </div>
     </div>
   </div>
 
-  <!-- 彈窗 5：管理常用食材 -->
+  <!-- 管理常用食材彈窗 -->
   <div id="preset-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
-    <div id="preset-modal-backdrop" class="modal-backdrop"></div>
-    <div id="preset-modal-box" class="modal-box modal-box-wide">
-      <div class="modal-header">
+    <div class="modal-backdrop" id="preset-modal-backdrop"></div>
+    <div class="modal-box modal-tall" id="preset-modal-box">
+      <div class="modal-header-sticky">
         <h2 id="preset-modal-title">⚙️ 管理常用食材</h2>
-        <button type="button" id="preset-modal-close" class="modal-close" aria-label="關閉">✕</button>
+        <button type="button" class="icon-close-btn" id="preset-modal-close" aria-label="關閉">✕</button>
       </div>
 
-      <div class="modal-body form-stack">
-        <form id="preset-form" class="preset-form form-stack">
-          <input type="hidden" id="preset-edit-index">
-
+      <form id="preset-form" class="preset-edit-card">
+        <input type="hidden" id="preset-edit-index" />
+        <div class="form-grid-2">
           <div class="form-row">
-            <div class="form-group">
-              <label for="preset-name">食材名</label>
-              <input type="text" id="preset-name" class="text-input" placeholder="例如：三文魚" maxlength="30" required>
-            </div>
-            <div class="form-group form-group-narrow">
-              <label for="preset-emoji">Emoji</label>
-              <input type="text" id="preset-emoji" class="text-input" placeholder="🐟" maxlength="8">
-            </div>
+            <label for="preset-name">名稱</label>
+            <input type="text" id="preset-name" placeholder="例如：三文魚" required />
           </div>
-
           <div class="form-row">
-            <div class="form-group">
-              <label for="preset-cat">分類</label>
-              <select id="preset-cat" class="text-input">
-                <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
-                <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
-                <option value="蛋奶/豆腐">蛋奶／豆腐</option>
-                <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
-                <option value="蔬果/菌藥">蔬果/菌藥</option>
-              </select>
-            </div>
-            <div class="form-group form-group-narrow">
-              <label for="preset-unit">單位</label>
-              <input type="text" id="preset-unit" class="text-input" value="份" maxlength="10">
-            </div>
+            <label for="preset-emoji">指定公仔（可留空）</label>
+            <input type="text" id="preset-emoji" maxlength="16" placeholder="例如：🍣" />
           </div>
-
-          <div class="modal-actions">
-            <button type="submit" id="preset-save-btn" class="btn btn-primary btn-sm">新增常用</button>
-            <button type="button" id="preset-cancel-edit-btn" class="btn btn-secondary btn-sm hidden">取消編輯</button>
-          </div>
-        </form>
-
-        <div id="preset-manager-list" class="preset-manager-list"></div>
-
-        <div class="modal-actions">
-          <button type="button" id="preset-reset-defaults-btn" class="btn btn-secondary btn-sm">恢復預設清單</button>
         </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="preset-cat">擺放位置</label>
+            <select id="preset-cat">
+              <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
+              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
+              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">蔬果/菌藥</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="preset-unit">預設單位</label>
+            <input type="text" id="preset-unit" value="份" placeholder="盒 / 袋 / 包" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="preset-cancel-edit-btn">取消編輯</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="preset-save-btn">新增常用</button>
+        </div>
+      </form>
+
+      <div id="preset-manager-list" class="preset-manager-list"></div>
+
+      <div class="preset-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="preset-reset-defaults-btn">恢復預設清單</button>
       </div>
     </div>
   </div>
 
-  <!-- 彈窗 6：確認煮餸（扣庫存） -->
+  <!-- 確認煮餸彈窗 -->
   <div id="cook-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cook-modal-title">
-    <div id="cook-modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-backdrop" id="cook-modal-backdrop"></div>
     <div class="modal-box">
-      <div class="modal-header">
-        <h2 id="cook-modal-title">確認煮呢味？</h2>
-      </div>
-      <div class="modal-body form-stack">
-        <p id="cook-modal-desc" class="modal-desc"></p>
-        <ul id="cook-deduct-list" class="deduct-list"></ul>
-        <div class="modal-actions">
-          <button type="button" id="cook-modal-cancel" class="btn btn-secondary">取消</button>
-          <button type="button" id="cook-modal-confirm" class="btn btn-primary">確認扣減</button>
-        </div>
+      <h3 id="cook-modal-title">確認煮呢味？</h3>
+      <p class="modal-desc" id="cook-modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
+      <ul id="cook-deduct-list" class="deduct-list"></ul>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cook-modal-cancel">取消</button>
+        <button class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
