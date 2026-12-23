@@ -494,15 +494,26 @@ async function syncFromCloud({ silent = false, offerImportIfEmpty = false } = {}
   return syncInFlight;
 }
 
-async function importLocalToCloud({ skipConfirm = false } = {}) {
+async function importLocalToCloud() {
   if (!isCloudEnabled()) {
+    if (aiConfigStatus) {
+      aiConfigStatus.textContent = "⚠️ 請先填妥 Worker 網址並按「儲存」";
+      aiConfigStatus.classList.remove("ready");
+    }
+    if (importLocalBtn) {
+      importLocalBtn.textContent = "⚠️ 請先按上方「儲存」";
+      setTimeout(() => {
+        if (importLocalBtn) importLocalBtn.textContent = "📤 將呢部機舊資料匯入雲端";
+      }, 2500);
+    }
     showToast("請先填妥並儲存 Worker 網址");
     return false;
   }
-  if (!skipConfirm) {
-    const ok = confirm("會將呢部機現有食材、自定公仔同食譜「合併匯入」去雲端（唔會刪除雲端已有嘅資料）。確定繼續？");
-    if (!ok) return false;
-  }
+
+  const localInv = loadJson(STORAGE_KEY, []);
+  const localIcons = loadJson(CUSTOM_ICONS_KEY, {});
+  const localPresets = loadPresets();
+  const localRecipes = loadSavedRecipes();
 
   if (importLocalBtn) {
     importLocalBtn.disabled = true;
@@ -513,18 +524,28 @@ async function importLocalToCloud({ skipConfirm = false } = {}) {
       method: "POST",
       body: {
         mode: "merge",
-        inventory: loadJson(STORAGE_KEY, []),
-        customIcons: loadJson(CUSTOM_ICONS_KEY, {}),
-        presets: loadPresets(),
-        savedRecipes: loadSavedRecipes()
+        inventory: localInv,
+        customIcons: localIcons,
+        presets: localPresets,
+        savedRecipes: localRecipes
       },
       timeoutMs: 30000
     });
     applyCloudState(data.state);
-    showToast("已成功匯入到家庭雲端雪櫃！");
+    const msg = `✅ 已匯入完成（雲端現有 ${inventory.length} 樣食材）`;
+    if (aiConfigStatus) {
+      aiConfigStatus.textContent = msg;
+      aiConfigStatus.classList.add("ready");
+    }
+    showToast(msg);
     return true;
   } catch (err) {
-    showToast((err && err.message) || "匯入失敗，請檢查網絡或密碼");
+    const errMsg = (err && err.message) || "匯入失敗，請檢查網絡、網址或密碼";
+    if (aiConfigStatus) {
+      aiConfigStatus.textContent = `⚠️ ${errMsg}`;
+      aiConfigStatus.classList.remove("ready");
+    }
+    showToast(errMsg);
     return false;
   } finally {
     if (importLocalBtn) {
