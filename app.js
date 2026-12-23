@@ -1207,11 +1207,8 @@ async function askAiForMeal() {
     openAiSettingsModal();
     return;
   }
-  if (inventory.length === 0) {
-    showAiError("雪櫃暫時冇食材，先按 Memo 紙記低幾樣再問 AI 啦！");
-    return;
-  }
 
+  const note = aiNoteInput.value.trim();
   const items = inventory
     .filter((i) => !isNonFridgeSeasoning(i.name))
     .slice(0, 60)
@@ -1228,8 +1225,13 @@ async function askAiForMeal() {
       return entry;
     });
 
-  if (items.length === 0) {
-    showAiError("目前清單全部係常溫調味料，先加幾樣需要入菜嘅食材再問 AI 啦！");
+  if (!note && inventory.length === 0) {
+    showAiError("雪櫃暫時冇食材。可以喺備註欄直接打想搵嘅菜式，或者先按 Memo 紙記低幾樣料再問 AI 啦！");
+    return;
+  }
+
+  if (!note && items.length === 0) {
+    showAiError("目前清單全部係常溫調味料。可以喺備註欄直接打想搵嘅菜式，或者先加幾樣食材再問 AI 啦！");
     return;
   }
 
@@ -1238,7 +1240,11 @@ async function askAiForMeal() {
   aiResultArea.innerHTML = "";
   const loading = document.createElement("div");
   loading.className = "ai-loading";
-  loading.textContent = "AI 睇緊你雪櫃啲餸同到期日，稍等幾秒…";
+  loading.textContent = items.length === 0
+    ? "AI 幫你搵緊食譜同材料清單，稍等幾秒…"
+    : note
+      ? "AI 睇緊你嘅要求同雪櫃，稍等幾秒…"
+      : "AI 睇緊你雪櫃啲餸同到期日，稍等幾秒…";
   aiResultArea.appendChild(loading);
   aiResultArea.classList.remove("hidden");
 
