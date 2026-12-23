@@ -1184,3 +1184,228 @@ body {
   text-align: center;
   pointer-events: none;
 }
+
+/* =========================================================
+   補丁：Memo 便條紙 + 圓形冰箱貼 + 完整顯示摘要 + 收起卡底 hint
+   ========================================================= */
+
+.memo-divider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 6px;
+  border-top: 3px solid #cbe2ee;
+  border-bottom: 3px solid #cbe2ee;
+}
+
+/* 買餸 Memo 紙（便條紙 + 橫線 + 膠紙 + 微微斜擺） */
+.memo-pad {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 14px 12px;
+  border: 1px solid #e6cd68;
+  border-radius: 3px 3px 18px 3px / 3px 3px 8px 3px;
+  background-color: #fff8be;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 21px,
+      rgba(196, 160, 56, 0.22) 21px,
+      rgba(196, 160, 56, 0.22) 22px
+    ),
+    linear-gradient(180deg, #fffbd1 0%, #fef09e 100%);
+  color: #4a370a;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform: rotate(-1.6deg);
+  box-shadow:
+    2px 8px 14px -6px rgba(92, 66, 8, 0.34),
+    -1px 3px 6px -2px rgba(92, 66, 8, 0.14),
+    0 1px 2px rgba(92, 66, 8, 0.1),
+    inset 0 -8px 14px -10px rgba(180, 134, 18, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.memo-pad::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 16px;
+  border-bottom-right-radius: 18px 8px;
+  background: linear-gradient(
+    320deg,
+    rgba(168, 128, 18, 0.18) 0%,
+    rgba(168, 128, 18, 0.08) 46%,
+    transparent 48%
+  );
+  pointer-events: none;
+}
+
+.memo-pad:hover {
+  transform: rotate(-0.5deg) translateY(-1px);
+}
+
+.memo-pad:active {
+  transform: rotate(-0.5deg) scale(0.98);
+}
+
+.memo-tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  width: 56px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.74);
+  border-left: 1px dashed rgba(180, 165, 120, 0.5);
+  border-right: 1px dashed rgba(180, 165, 120, 0.5);
+  border-top: 1px solid rgba(200, 188, 148, 0.35);
+  border-bottom: 1px solid rgba(200, 188, 148, 0.35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.memo-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #3f2f08;
+  line-height: 1.25;
+}
+
+/* 允許自動換行，過期同快到期數量一定 show 曬 */
+.memo-summary {
+  width: 100%;
+  max-width: 100%;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #705310;
+  line-height: 1.42;
+  white-space: pre-line;
+  overflow: visible;
+  text-overflow: unset;
+  overflow-wrap: break-word;
+  padding-right: 8px;
+}
+
+.memo-cta {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #9a6700;
+  border-bottom: 1.5px dotted rgba(154, 103, 0, 0.55);
+}
+
+/* 菜式推介（圓形立體光澤冰箱貼） */
+.magnet-btn {
+  position: relative;
+  flex: 0 0 92px;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, #fdba74 0%, #fb923c 38%, #ea580c 100%);
+  color: #ffffff;
+  font-family: inherit;
+  cursor: pointer;
+  transform: rotate(4deg);
+  box-shadow:
+    0 5px 0 #c2410c,
+    0 9px 16px rgba(15, 23, 42, 0.24),
+    inset 0 2px 5px rgba(255, 255, 255, 0.45);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.magnet-btn::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 16px;
+  width: 44px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 100%);
+  transform: rotate(-16deg);
+  pointer-events: none;
+}
+
+.magnet-btn:hover {
+  transform: rotate(1deg) translateY(-1px);
+  box-shadow:
+    0 6px 0 #c2410c,
+    0 11px 18px rgba(15, 23, 42, 0.28),
+    inset 0 2px 5px rgba(255, 255, 255, 0.45);
+}
+
+.magnet-btn:active {
+  transform: rotate(2deg) translateY(3px);
+  box-shadow:
+    0 2px 0 #c2410c,
+    0 4px 8px rgba(15, 23, 42, 0.22),
+    inset 0 2px 4px rgba(255, 255, 255, 0.35);
+}
+
+.magnet-icon {
+  font-size: 1.55rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(124, 45, 18, 0.35));
+}
+
+.magnet-text {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(124, 45, 18, 0.4);
+}
+
+.magnet-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+  z-index: 2;
+}
+
+@media (max-width: 360px) {
+  .memo-divider {
+    gap: 10px;
+  }
+  .magnet-btn {
+    flex: 0 0 82px;
+    width: 82px;
+    height: 82px;
+  }
+  .magnet-text {
+    font-size: 0.72rem;
+  }
+}
+
+/* 隱藏食譜卡底部多餘警告文字框 */
+.expired-card-note {
+  display: none;
+}
