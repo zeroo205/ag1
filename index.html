@@ -8,6 +8,12 @@
 </head>
 <body>
   <main class="container">
+    
+    <div class="cloud-sync-bar" id="cloud-sync-bar">
+      <span id="sync-status-line" class="sync-status-text">本機模式（未連接家庭雲端）</span>
+      <button type="button" class="sync-refresh-btn" id="sync-now-btn">🔄 同步</button>
+    </div>
+    
     <!-- 雪櫃外上面：室溫儲物櫃 -->
     <section class="pantry-box" aria-label="室溫儲物櫃">
       <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
@@ -132,6 +138,9 @@
           <button type="submit" class="btn btn-primary">儲存</button>
         </div>
       </form>
+      <div class="cloud-import-box">
+        <button type="button" class="btn btn-separate btn-sm" id="import-local-btn">📤 將呢部機舊資料匯入雲端</button>
+      </div>
     </div>
   </div>
 
