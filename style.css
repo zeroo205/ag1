@@ -1,3 +1,944 @@
+/* =========================================================
+   煮乜好・小雪櫃（完整對齊原本 index.html 結構）
+   ========================================================= */
+
+:root {
+  --bg: #f6f1e7;
+  --surface: #ffffff;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --primary: #16a34a;
+  --primary-hover: #15803d;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --danger-border: #fca5a5;
+  --fridge-body: #eef7fc;
+  --fridge-frame: #b8d8e8;
+  --fridge-inner: #ffffff;
+  --fridge-accent: #0c5f7f;
+  --pantry-bg: #f8eed8;
+  --pantry-border: #dec69a;
+  --pantry-text: #7c5228;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.container {
+  max-width: 540px;
+  margin: 0 auto;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+/* 室溫儲物櫃 */
+.pantry-box {
+  background: var(--pantry-bg);
+  border: 2px solid var(--pantry-border);
+  border-radius: 16px;
+  padding: 10px 12px 12px;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 10px rgba(124, 82, 40, 0.08);
+}
+
+.pantry-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--pantry-text);
+  margin-bottom: 8px;
+}
+
+/* 免開門 4 格遊戲化雪櫃 */
+.fridge-stage {
+  margin-bottom: 12px;
+}
+
+.fridge {
+  background: var(--fridge-body);
+  border: 4px solid var(--fridge-frame);
+  border-radius: 26px;
+  padding: 12px 11px 14px;
+  box-shadow: 0 10px 26px rgba(15, 76, 107, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fridge-top-bar {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #3b6f86;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.shelf {
+  background: var(--fridge-inner);
+  border: 1.5px solid #d5e7f0;
+  border-radius: 14px;
+  padding: 9px 10px 11px;
+  box-shadow: inset 0 -3px 0 #e6f1f6;
+}
+
+.shelf.drawer {
+  position: relative;
+  background: #f0f9f4;
+  border-color: #bfe0cd;
+  padding-bottom: 20px;
+  box-shadow: inset 0 -4px 0 #d4ecde;
+}
+
+.drawer-handle {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  width: 66px;
+  height: 6px;
+  border-radius: 999px;
+  background: #9cc4ae;
+}
+
+.shelf-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--fridge-accent);
+  margin-bottom: 7px;
+}
+
+.shelf.drawer .shelf-label {
+  color: #1d6b45;
+}
+
+.shelf-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 7px;
+}
+
+.shelf-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  padding: 9px 6px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* 中間腰線：左 Memo 紙 + 右 冰箱貼 */
+.memo-divider {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 6px 2px;
+  border-top: 3px solid #cbe2ee;
+  border-bottom: 3px solid #cbe2ee;
+}
+
+.memo-pad {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 12px 10px;
+  border: 1.5px solid #e7cf75;
+  border-radius: 6px 12px 10px 8px;
+  background: linear-gradient(180deg, #fffde2 0%, #fef3ad 100%);
+  color: #463509;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(120, 90, 12, 0.14);
+}
+
+.memo-tape {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 44px;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(180, 160, 100, 0.35);
+  border-radius: 2px;
+}
+
+.memo-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.memo-summary {
+  font-size: 0.75rem;
+  color: #7c5f14;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memo-cta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #9a6b06;
+  margin-top: 2px;
+}
+
+.magnet-btn {
+  position: relative;
+  flex: 0 0 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 2px solid #ea580c;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fb923c 0%, #f97316 100%);
+  color: #ffffff;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+}
+
+.magnet-btn:active,
+.memo-pad:active,
+.food-sprite:active {
+  transform: scale(0.97);
+}
+
+.magnet-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.magnet-text {
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.magnet-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #ffffff;
+}
+
+/* 食物公仔 */
+.food-sprite {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 76px;
+  padding: 9px 4px 7px;
+  border-radius: 12px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.food-qty {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 20px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.food-emoji {
+  font-size: 1.65rem;
+  line-height: 1.1;
+}
+
+.food-custom-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  display: block;
+}
+
+.food-name {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+@keyframes gentle-shake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-2deg); }
+  75% { transform: rotate(2deg); }
+}
+
+.food-sprite.soon {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  animation: gentle-shake 2.4s ease-in-out infinite;
+}
+
+.food-sprite.soon .food-qty {
+  background: #d97706;
+}
+
+/* 底部圖例 */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dot-ok { background: #22c55e; }
+.dot-warn { background: #f59e0b; }
+.dot-danger { background: #ef4444; }
+.dot-expired { background: #9ca3af; }
+
+/* 彈窗（Modal） */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.modal-box {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+}
+
+.modal-box.modal-tall {
+  max-width: 520px;
+  padding-top: 0;
+}
+
+.modal-header-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 -16px 12px;
+  padding: 13px 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header-sticky h2,
+.modal-box > h3 {
+  margin: 0 0 10px;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.modal-header-sticky h2 {
+  margin: 0;
+}
+
+.icon-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.modal-desc {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+/* 共用按鈕 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary { background: var(--primary); color: #ffffff; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-secondary { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+.btn-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+.btn-separate { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+.btn-sm { padding: 7px 11px; font-size: 0.82rem; }
+.btn-xs { padding: 4px 8px; font-size: 0.76rem; }
+
+.btn-manage {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* AI 區 */
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #f0f9ff;
+  border: 1.5px solid #bae6fd;
+}
+
+.ai-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-header h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  color: #0c4a6e;
+}
+
+.ai-status-line {
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.78rem;
+}
+
+.ai-status-line.ready {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-chip.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.ai-note-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.btn-ai-ask {
+  width: 100%;
+  background: #0284c7;
+  color: #ffffff;
+  padding: 10px 14px;
+}
+
+.ai-result-area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-loading {
+  padding: 12px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #0369a1;
+  background: #ffffff;
+  border: 1px dashed #7dd3fc;
+  border-radius: 10px;
+}
+
+.ai-error {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: #b91c1c;
+  font-size: 0.82rem;
+}
+
+.ai-raw-text {
+  padding: 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  white-space: pre-wrap;
+}
+
+/* 食譜區塊與徽章 */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.recipe-card {
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+}
+
+.recipe-card.due-today { border-color: #f87171; background: #fef2f2; }
+.recipe-card.urgent { border-color: #fbbf24; background: #fffbeb; }
+
+.recipe-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.recipe-top h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+.ai-badge-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-accent { background: #fef3c7; color: #b45309; }
+.badge-today { background: #fee2e2; color: #b91c1c; }
+
+.ing-group {
+  font-size: 0.83rem;
+  margin-bottom: 3px;
+}
+
+.ing-have strong { color: #15803d; }
+.ing-miss strong { color: #b45309; }
+
+/* 表單與公仔編輯器 */
+.item-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-row > label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.item-form input[type="text"],
+.item-form input[type="url"],
+.item-form input[type="password"],
+.item-form input[type="number"],
+.item-form input[type="date"],
+.item-form select,
+.preset-edit-card input[type="text"],
+.preset-edit-card select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.preset-row {
+  display: flex;
+  gap: 7px;
+}
+
+.preset-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.icon-editor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.icon-preview {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1.5px dashed #cbd5e1;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.85rem;
+  overflow: hidden;
+}
+
+.icon-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icon-controls {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.icon-btn-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mini-action-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emoji-palette {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.emoji-pick-btn {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.mini-icon-img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* 重複同名選擇彈窗 */
+.dup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dup-option-card {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dup-option-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dup-option-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dup-option-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dup-option-title { font-size: 0.9rem; font-weight: 700; }
+.dup-option-meta { font-size: 0.76rem; color: var(--muted); }
+.dup-option-note { font-size: 0.78rem; color: #334155; }
+.dup-option-warn {
+  font-size: 0.76rem;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+
+.dup-merge-btn { width: 100%; }
+.dup-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 管理常用食材彈窗 */
+.preset-edit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.preset-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preset-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.preset-item-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preset-item-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.preset-item-name { font-size: 0.88rem; font-weight: 700; }
+.preset-item-meta { font-size: 0.74rem; color: var(--muted); }
+.preset-item-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.preset-footer { margin-top: 10px; text-align: right; }
+
+/* 扣庫存彈窗 */
+.deduct-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
 #cook-deduct-list li.deduct-row {
   display: flex;
   flex-direction: column;
@@ -95,10 +1036,7 @@
   background: #ffffff;
 }
 
-.deduct-unit {
-  font-size: 0.84rem;
-  color: #64748b;
-}
+.deduct-unit { font-size: 0.84rem; color: #64748b; }
 
 .deduct-chips {
   display: inline-flex;
@@ -130,10 +1068,15 @@
   border-color: #ef4444;
 }
 
+.food-sprite.due-today .food-qty {
+  background: #dc2626;
+}
+
 .food-sprite.expired {
   background: #e5e7eb;
   border-color: #9ca3af;
   color: #6b7280;
+  animation: none;
 }
 
 .food-sprite.expired .food-emoji,
@@ -142,14 +1085,8 @@
   opacity: 0.65;
 }
 
-.food-sprite.expired .food-name {
-  color: #6b7280;
-}
-
-.food-sprite.expired .food-qty {
-  background: #6b7280;
-  color: #f9fafb;
-}
+.food-sprite.expired .food-name { color: #6b7280; }
+.food-sprite.expired .food-qty { background: #6b7280; color: #f9fafb; }
 
 .food-expiry-tag {
   margin-top: 2px;
@@ -161,15 +1098,8 @@
   white-space: nowrap;
 }
 
-.food-expiry-tag.is-expired {
-  background: #d1d5db;
-  color: #374151;
-}
-
-.food-expiry-tag.is-today {
-  background: #fee2e2;
-  color: #b91c1c;
-}
+.food-expiry-tag.is-expired { background: #d1d5db; color: #374151; }
+.food-expiry-tag.is-today { background: #fee2e2; color: #b91c1c; }
 
 /* AI 結果頂部已過期總提醒條 */
 .ai-expired-banner {
@@ -184,10 +1114,7 @@
 }
 
 /* 卡片已過期標籤、提示與底色 */
-.badge-expired {
-  background: #e5e7eb;
-  color: #4b5563;
-}
+.badge-expired { background: #e5e7eb; color: #4b5563; }
 
 .recipe-card.has-expired,
 .recipe-card.ai-recipe-card.has-expired {
@@ -206,21 +1133,10 @@
 }
 
 /* 卡片底部按鈕列（扣庫存 + 加入食譜 / 移除） */
-.recipe-actions {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.recipe-cook-btn {
-  flex: 1 1 150px;
-}
-
+.recipe-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.recipe-cook-btn { flex: 1 1 150px; }
 .btn-save-recipe,
-.btn-remove-recipe {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
+.btn-remove-recipe { flex: 0 0 auto; white-space: nowrap; }
 
 .btn-save-recipe.is-saved {
   background: #dcfce7;
@@ -248,12 +1164,23 @@
   white-space: nowrap;
 }
 
-.deduct-expiry-tag.is-expired {
-  background: #e5e7eb;
-  color: #4b5563;
-}
+.deduct-expiry-tag.is-expired { background: #e5e7eb; color: #4b5563; }
+.deduct-expiry-tag.is-today { background: #fee2e2; color: #b91c1c; }
 
-.deduct-expiry-tag.is-today {
-  background: #fee2e2;
-  color: #b91c1c;
+/* 提示訊息 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 200;
+  max-width: calc(100vw - 28px);
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
 }
