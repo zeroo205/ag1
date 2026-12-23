@@ -1,2048 +1,326 @@
-const STORAGE_KEY = "tonight_meal_inventory_v1";
-const CUSTOM_ICONS_KEY = "tonight_meal_custom_icons_v1";
-const PRESETS_KEY = "tonight_meal_presets_v1";
-const AI_CONFIG_KEY = "tonight_meal_ai_config_v1";
-
-const CAT_ORDER = [
-  { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
-  { key: "調味/澱粉/飲料", label: "調味／澱粉／飲料" },
-  { key: "蛋奶/豆腐", label: "蛋奶／豆腐" },
-  { key: "冷凍區", label: "冷凍：肉類／米飯／雪糕" },
-  { key: "蔬果/菌藥", label: "蔬果/菌藥" }
-];
-
-const DEFAULT_PRESETS = [
-  { name: "豉油", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
-  { name: "蠔油", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
-  { name: "綠茶", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
-  { name: "檸檬茶", cat: "調味/澱粉/飲料", unit: "包", emoji: "" },
-  { name: "咖啡", cat: "調味/澱粉/飲料", unit: "罐", emoji: "" },
-  { name: "果汁", cat: "調味/澱粉/飲料", unit: "盒", emoji: "" },
-  { name: "汽水", cat: "調味/澱粉/飲料", unit: "罐", emoji: "" },
-  { name: "奶茶", cat: "調味/澱粉/飲料", unit: "杯", emoji: "" },
-  { name: "白飯", cat: "調味/澱粉/飲料", unit: "碗", emoji: "" },
-  { name: "雞蛋", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
-  { name: "牛奶", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
-  { name: "豆腐", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
-  { name: "芝士", cat: "蛋奶/豆腐", unit: "包", emoji: "" },
-  { name: "乳酪", cat: "蛋奶/豆腐", unit: "杯", emoji: "" },
-  { name: "豬肉", cat: "冷凍區", unit: "份", emoji: "" },
-  { name: "雞肉", cat: "冷凍區", unit: "份", emoji: "" },
-  { name: "牛肉", cat: "冷凍區", unit: "份", emoji: "" },
-  { name: "魚", cat: "冷凍區", unit: "份", emoji: "" },
-  { name: "冷凍米飯", cat: "冷凍區", unit: "盒", emoji: "" },
-  { name: "雪糕", cat: "冷凍區", unit: "杯", emoji: "" },
-  { name: "菜心", cat: "蔬果/菌藥", unit: "份", emoji: "" },
-  { name: "番茄", cat: "蔬果/菌藥", unit: "個", emoji: "" },
-  { name: "西蘭花", cat: "蔬果/菌藥", unit: "個", emoji: "" },
-  { name: "冬菇", cat: "蔬果/菌藥", unit: "份", emoji: "" },
-  { name: "紅棗", cat: "蔬果/菌藥", unit: "包", emoji: "" },
-  { name: "辣椒", cat: "蔬果/菌藥", unit: "份", emoji: "" },
-  { name: "蘋果", cat: "蔬果/菌藥", unit: "個", emoji: "" },
-  { name: "麵包", cat: "室溫乾糧", unit: "袋", emoji: "" },
-  { name: "意粉", cat: "室溫乾糧", unit: "包", emoji: "" },
-  { name: "即食麵", cat: "室溫乾糧", unit: "包", emoji: "" },
-  { name: "麥片", cat: "室溫乾糧", unit: "盒", emoji: "" },
-  { name: "罐頭", cat: "室溫乾糧", unit: "罐", emoji: "" }
-];
-
-// 允許安全模糊配對嘅單字食材（避免「油」誤中「豉油」）
-const SAFE_SINGLE_CHAR_FOODS = new Set([
-  "蛋", "飯", "魚", "蝦", "肉", "菜", "雞", "豬", "牛", "鴨",
-  "薑", "蒜", "蔥", "菇", "椒", "麵", "米", "奶", "豆", "瓜",
-  "果", "梨", "橙", "蕉", "茶", "糖", "鹽", "醋", "酒"
-]);
-
-// 扣庫存時用整數 1 做步距嘅離散單位（其他如盒／樽／包／罐／支／袋會用 0.25）
-const DISCRETE_UNITS = new Set([
-  "個", "隻", "片", "條", "塊", "顆", "粒", "碗", "杯", "件", "枚", "串", "對", "根", "瓣", "株", "棵"
-]);
-
-// 唔需要放雪櫃嘅常溫調味料（唔會顯示喺 AI 及離線食譜卡度）
-const NON_FRIDGE_SEASONINGS = new Set([
-  "油", "食油", "煮食油", "菜油", "花生油", "粟米油", "玉米油", "芥花籽油", "橄欖油", "麻油", "香油", "植物油", "大豆油", "葵花籽油", "沙拉油", "沙律油",
-  "鹽", "海鹽", "粗鹽", "幼鹽", "岩鹽", "精鹽",
-  "糖", "白糖", "砂糖", "白砂糖", "細砂糖", "冰糖", "黃糖", "黑糖", "紅糖", "片糖",
-  "胡椒", "胡椒粉", "白胡椒", "白胡椒粉", "黑胡椒", "黑胡椒粉", "黑胡椒碎", "黑胡椒粒", "黑椒", "黑椒粉", "黑椒碎", "黑椒粒",
-  "五香粉", "咖喱粉", "咖哩粉", "辣椒粉", "七味粉", "孜然粉", "花椒粉", "蒜粉", "蒜鹽", "洋蔥粉", "薑粉", "肉桂粉", "紅椒粉",
-  "乾香草", "香草碎", "百里香", "迷迭香", "羅勒葉", "乾羅勒", "牛至", "月桂葉",
-  "雞粉", "味精", "鰹魚粉", "昆布粉", "高湯粉",
-  "生粉", "粟粉", "太白粉", "薯粉", "馬鈴薯粉", "麵粉", "高筋麵粉", "中筋麵粉", "低筋麵粉", "木薯粉", "小蘇打", "梳打粉", "泡打粉",
-  "醋", "白醋", "米醋", "黑醋", "陳醋", "香醋", "蘋果醋", "糯米醋", "意大利黑醋", "義大利黑醋",
-  "料酒", "米酒", "紹興酒", "花雕酒", "清酒", "味醂", "烹飪酒", "廚酒",
-  "豉油", "生抽", "老抽", "醬油", "薄鹽醬油", "蒸魚豉油", "頭抽", "魚露"
-]);
-
-// 港澳／台／內地常見食材同義詞（避免誤把「乳酪」當成「芝士」）
-const FOOD_SYNONYMS = [
-  { canonical: "忌廉芝士", aliases: ["奶油奶酪", "奶油芝士", "奶酪芝士", "乳酪芝士", "忌廉起司", "奶油起司", "creamcheese"] },
-  { canonical: "芝士", aliases: ["奶酪", "乾酪", "起司", "起士", "cheese"] },
-  { canonical: "番茄", aliases: ["蕃茄", "西紅柿", "tomato"] },
-  { canonical: "薯仔", aliases: ["馬鈴薯", "土豆", "potato"] },
-  { canonical: "青瓜", aliases: ["黃瓜", "胡瓜", "cucumber"] },
-  { canonical: "西蘭花", aliases: ["青花菜", "花椰菜", "broccoli"] },
-  { canonical: "沙律醬", aliases: ["沙拉醬", "美乃滋", "蛋黃醬", "mayo"] },
-  { canonical: "貝果", aliases: ["百吉餅", "比高包", "bagel"] },
-  { canonical: "意粉", aliases: ["意大利粉", "義大利麵", "意大利麵", "通粉", "pasta"] },
-  { canonical: "吞拿魚", aliases: ["鮪魚", "金槍魚", "tuna"] },
-  { canonical: "三文魚", aliases: ["鮭魚", "salmon"] },
-  { canonical: "粟米", aliases: ["玉米"] },
-  { canonical: "冬菇", aliases: ["香菇", "花菇"] },
-  { canonical: "牛油", aliases: ["黃油", "butter"] },
-  { canonical: "忌廉", aliases: ["鮮奶油", "淡奶油"] },
-  { canonical: "煙肉", aliases: ["培根", "bacon"] },
-  { canonical: "多士", aliases: ["吐司", "土司", "toast"] },
-  { canonical: "麵包", aliases: ["面包", "bread"] },
-  { canonical: "白飯", aliases: ["米飯", "熟飯"] },
-  { canonical: "豉油", aliases: ["醬油", "生抽", "老抽"] }
-];
-
-const SYNONYM_REPLACE_PAIRS = [];
-FOOD_SYNONYMS.forEach((group) => {
-  group.aliases.forEach((alias) => {
-    SYNONYM_REPLACE_PAIRS.push({ from: alias.toLowerCase(), to: group.canonical });
-  });
-});
-// 最長字串優先，確保「奶酪芝士」先變成「忌廉芝士」而非先換走「奶酪」
-SYNONYM_REPLACE_PAIRS.sort((a, b) => b.from.length - a.from.length);
-
-let inventory = loadJson(STORAGE_KEY, []);
-let customIcons = loadJson(CUSTOM_ICONS_KEY, {});
-let presets = loadPresets();
-let aiConfig = loadAiConfig();
-let lastAiResponse = null;
-let pendingCookRecipe = null;
-let cookSelections = [];
-let pendingNewItem = null;
-let categoryTouched = false;
-
-// 編輯中公仔狀態
-let currentCustomEmoji = "";
-let currentCustomImg = "";
-let iconManuallyChanged = false;
-let resetRequested = false;
-
-// 常用快選公仔列
-const PALETTE_EMOJIS = [
-  "🥚", "🥛", "🧀", "🧈", "🥩", "🍗", "🐟", "🍤", "🥟", "🍦",
-  "🍱", "🍚", "🍜", "🍝", "🍞", "🥫", "🍪", "🥣", "🍅", "🥬",
-  "🥦", "🥕", "🧅", "🧄", "🌽", "🍄", "🌶️", "🫘", "🫚", "🍎",
-  "🍊", "🍋", "🍌", "🧋", "🍵", "☕", "🧃", "🥤", "🍺", "🫙"
-];
-
-// 公仔圖示自動配對表（特定關鍵字放前面）
-const EMOJI_MAP = [
-  { keys: ["橙汁", "蘋果汁", "葡萄汁", "果汁"], emoji: "🧃" },
-  { keys: ["奶茶", "珍珠奶茶"], emoji: "🧋" },
-  { keys: ["檸檬茶", "綠茶", "紅茶", "烏龍茶", "烏龍", "茶"], emoji: "🍵" },
-  { keys: ["咖啡"], emoji: "☕" },
-  { keys: ["啤酒"], emoji: "🍺" },
-  { keys: ["可樂", "汽水", "梳打", "氣泡水", "飲料", "飲品", "礦泉水", "蒸餾水", "飲用水", "枝裝水"], emoji: "🥤" },
-  { keys: ["雪糕", "冰淇淋", "雪條", "冰棒"], emoji: "🍦" },
-  { keys: ["冷凍米飯", "冷凍飯", "飯糰", "炒飯"], emoji: "🍱" },
-  { keys: ["意粉", "意大利粉", "通粉", "螺絲粉"], emoji: "🍝" },
-  { keys: ["貝果", "bagel"], emoji: "🥯" },
-  { keys: ["麵包", "方包", "多士", "牛角包", "餐包"], emoji: "🍞" },
-  { keys: ["罐頭"], emoji: "🥫" },
-  { keys: ["餅乾", "曲奇"], emoji: "🍪" },
-  { keys: ["麥片", "燕麥"], emoji: "🥣" },
-  { keys: ["粟米"], emoji: "🌽" },
-  { keys: ["蛋", "雞蛋"], emoji: "🥚" },
-  { keys: ["芝士", "忌廉芝士"], emoji: "🧀" },
-  { keys: ["奶", "牛奶", "乳酪"], emoji: "🥛" },
-  { keys: ["牛油", "豆腐", "豆漿"], emoji: "🧈" },
-  { keys: ["雞", "雞肉", "雞翼"], emoji: "🍗" },
-  { keys: ["豬", "豬肉", "肉碎", "排骨", "牛", "牛肉"], emoji: "🥩" },
-  { keys: ["魚", "三文魚", "蝦", "海鮮"], emoji: "🐟" },
-  { keys: ["辣椒", "指天椒", "紅椒", "青椒"], emoji: "🌶️" },
-  { keys: ["冬菇", "金針菇", "木耳", "菇", "菌"], emoji: "🍄" },
-  { keys: ["紅棗", "枸杞", "藥材", "黨參", "北芪", "蓮子", "百合"], emoji: "🫘" },
-  { keys: ["薑"], emoji: "🫚" },
-  { keys: ["番茄", "蕃茄"], emoji: "🍅" },
-  { keys: ["菜心", "生菜", "菠菜", "椰菜", "菜"], emoji: "🥬" },
-  { keys: ["西蘭花"], emoji: "🥦" },
-  { keys: ["紅蘿蔔", "蘿蔔"], emoji: "🥕" },
-  { keys: ["洋蔥"], emoji: "🧅" },
-  { keys: ["蒜"], emoji: "🧄" },
-  { keys: ["蘋果"], emoji: "🍎" },
-  { keys: ["橙"], emoji: "🍊" },
-  { keys: ["檸檬"], emoji: "🍋" },
-  { keys: ["蕉"], emoji: "🍌" },
-  { keys: ["薯仔", "馬鈴薯"], emoji: "🥔" },
-  { keys: ["麵", "烏冬", "即食麵", "公仔麵"], emoji: "🍜" },
-  { keys: ["飯", "白米", "米"], emoji: "🍚" },
-  { keys: ["豉油", "蠔油", "油", "醬", "鹽", "糖", "醋", "胡椒"], emoji: "🫙" }
-];
-
-// 分類自動偵測關鍵字
-const FREEZER_KEYS = ["雪糕", "冰淇淋", "雪條", "冰棒", "冷凍", "急凍"];
-const DRINK_KEYS = ["果汁", "橙汁", "蘋果汁", "葡萄汁", "檸檬茶", "奶茶", "綠茶", "紅茶", "烏龍", "茶", "可樂", "汽水", "梳打", "氣泡水", "咖啡", "飲料", "飲品", "啤酒", "礦泉水", "蒸餾水", "飲用水", "枝裝水"];
-const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油"];
-const FRESH_KEYS = ["菜", "番茄", "蕃茄", "西蘭花", "蘿蔔", "洋蔥", "蒜", "蔥", "粟米", "菇", "菌", "木耳", "藥材", "紅棗", "枸杞", "黨參", "北芪", "蓮子", "百合", "薑", "辣椒", "椒", "蘋果", "橙", "檸檬", "蕉", "果", "梨", "提子", "士多啤梨"];
-const PANTRY_KEYS = ["麵包", "方包", "多士", "牛角包", "餐包", "貝果", "意粉", "意大利粉", "通粉", "螺絲粉", "即食麵", "公仔麵", "烏冬", "麵", "米粉", "粉絲", "白米", "糙米", "麥片", "燕麥", "餅乾", "曲奇", "乾糧", "罐頭"];
-const MEAT_KEYS = ["豬", "牛", "雞", "鴨", "魚", "蝦", "蟹", "肉", "排骨", "丸", "腸"];
-const SEASON_KEYS = ["飯", "粉", "薯仔", "馬鈴薯", "豉油", "蠔油", "油", "鹽", "糖", "醋", "醬", "胡椒"];
-
-function roundQty(num) {
-  return Math.round(Number(num) * 100) / 100;
-}
-
-function getDeductStep(unit) {
-  const clean = String(unit || "").trim();
-  return DISCRETE_UNITS.has(clean) ? 1 : 0.25;
-}
-
-function normalizeFoodText(str) {
-  let s = String(str || "")
-    .trim()
-    .toLowerCase()
-    .replace(/蕃/g, "番")
-    .replace(/\s+/g, "");
-  for (const pair of SYNONYM_REPLACE_PAIRS) {
-    if (s.includes(pair.from)) {
-      s = s.split(pair.from).join(pair.to);
-    }
-  }
-  return s;
-}
-
-function isNonFridgeSeasoning(rawName) {
-  const clean = String(rawName || "")
-    .trim()
-    .replace(/（[^）]*）/g, "")
-    .replace(/\([^)]*\)/g, "")
-    .replace(/\s+/g, "");
-  if (!clean) return false;
-  const parts = clean.split(/[、\/與和及,，]+/).filter(Boolean);
-  if (parts.length === 0) return false;
-  return parts.every((part) => {
-    const s = part
-      .replace(/^(少許|適量|少量|少少|些少|一點點|一點|若干)/, "")
-      .replace(/(少許|適量|少量|少少|些少|一點點|一點|若干)$/, "");
-    return Boolean(s) && (NON_FRIDGE_SEASONINGS.has(s) || NON_FRIDGE_SEASONINGS.has(normalizeFoodText(s)));
-  });
-}
-
-function formatExpiryTag(days) {
-  if (!Number.isFinite(days)) return "";
-  if (days < 0) return "（已過期）";
-  if (days === 0) return "（今日到期）";
-  if (days <= 3) return "（快到期）";
-  return "";
-}
-
-function sortMatchCandidates(arr) {
-  return arr.sort((a, b) => {
-    const da = daysUntil(a.expiry);
-    const db = daysUntil(b.expiry);
-    const aExp = Number.isFinite(da) && da < 0 ? 1 : 0;
-    const bExp = Number.isFinite(db) && db < 0 ? 1 : 0;
-    if (aExp !== bExp) return aExp - bExp;
-    return new Date(a.expiry) - new Date(b.expiry);
-  });
-}
-
-function detectCategoryByName(name) {
-  if (FREEZER_KEYS.some((k) => name.includes(k))) return "冷凍區";
-  if (DRINK_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
-  if (DAIRY_KEYS.some((k) => name.includes(k))) return "蛋奶/豆腐";
-  if (FRESH_KEYS.some((k) => name.includes(k))) return "蔬果/菌藥";
-  if (PANTRY_KEYS.some((k) => name.includes(k)) || name === "米") return "室溫乾糧";
-  if (MEAT_KEYS.some((k) => name.includes(k))) return "冷凍區";
-  if (SEASON_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
-  return null;
-}
-
-function getShelfKey(item) {
-  const cat = item.category;
-  if (cat === "調味/澱粉/飲料" || cat === "調味/澱粉") return "season";
-  if (cat === "蛋奶/豆腐") return "dairy";
-  if (cat === "冷凍區" || cat === "冷凍肉類") return "freezer";
-  if (cat === "蔬果/菌藥" || cat === "蔬果菇藥辣") return "fresh";
-  if (cat === "室溫乾糧") return "pantry";
-
-  const detected = detectCategoryByName(item.name || "");
-  if (detected === "冷凍區") return "freezer";
-  if (detected === "蛋奶/豆腐") return "dairy";
-  if (detected === "蔬果/菌藥") return "fresh";
-  if (detected === "室溫乾糧") return "pantry";
-  if (detected === "調味/澱粉/飲料") return "season";
-
-  if (cat === "蔬菜") return "fresh";
-  if (cat === "肉類/蛋白質") return "freezer";
-  return "season";
-}
-
-function shelfKeyToCategory(shelfKey) {
-  if (shelfKey === "dairy") return "蛋奶/豆腐";
-  if (shelfKey === "freezer") return "冷凍區";
-  if (shelfKey === "fresh") return "蔬果/菌藥";
-  if (shelfKey === "pantry") return "室溫乾糧";
-  return "調味/澱粉/飲料";
-}
-
-function shelfKeyToLabel(shelfKey) {
-  const catKey = shelfKeyToCategory(shelfKey);
-  const found = CAT_ORDER.find((c) => c.key === catKey);
-  return found ? found.label : catKey;
-}
-
-function getBuiltInEmoji(name, shelfKey) {
-  for (const row of EMOJI_MAP) {
-    if (row.keys.some((k) => name.includes(k))) return row.emoji;
-  }
-  if (shelfKey === "dairy") return "🥚";
-  if (shelfKey === "freezer") return "🥩";
-  if (shelfKey === "fresh") return "🥬";
-  if (shelfKey === "pantry") return "🍞";
-  return "🫙";
-}
-
-function isSafeDataImage(src) {
-  return typeof src === "string" && src.startsWith("data:image/");
-}
-
-function resolveIcon(item) {
-  if (isSafeDataImage(item.customImg)) {
-    return { type: "img", value: item.customImg };
-  }
-  if (item.customEmoji) {
-    return { type: "emoji", value: item.customEmoji };
-  }
-  if (!item.useBuiltInIcon && item.name && customIcons[item.name]) {
-    const saved = customIcons[item.name];
-    if (typeof saved === "string") return { type: "emoji", value: saved };
-    if (saved && saved.type === "img" && isSafeDataImage(saved.value)) return saved;
-    if (saved && saved.type === "emoji" && saved.value) return saved;
-  }
-  return { type: "emoji", value: getBuiltInEmoji(item.name || "", getShelfKey(item)) };
-}
-
-function resolvePresetOptionEmoji(preset) {
-  if (preset.emoji) return preset.emoji;
-  const saved = customIcons[preset.name];
-  if (typeof saved === "string") return saved;
-  if (saved && saved.type === "emoji" && saved.value) return saved.value;
-  return getBuiltInEmoji(preset.name || "", getShelfKey({ name: preset.name, category: preset.cat }));
-}
-
-function createIconNode(iconObj, imgClassName, emojiClassName) {
-  if (iconObj.type === "img") {
-    const img = document.createElement("img");
-    img.src = iconObj.value;
-    img.alt = "";
-    img.className = imgClassName;
-    return img;
-  }
-  const span = document.createElement("span");
-  span.className = emojiClassName;
-  span.textContent = iconObj.value;
-  return span;
-}
-
-// DOM
-const openAddBtn = document.getElementById("open-add-btn");
-const openRecommendBtn = document.getElementById("open-recommend-btn");
-const magnetDot = document.getElementById("magnet-dot");
-const memoSummary = document.getElementById("memo-summary");
-
-const shelfPantry = document.getElementById("shelf-pantry");
-const shelfSeason = document.getElementById("shelf-season");
-const shelfDairy = document.getElementById("shelf-dairy");
-const shelfFreezer = document.getElementById("shelf-freezer");
-const shelfFresh = document.getElementById("shelf-fresh");
-
-// 彈窗 - 今晚推介
-const recommendModal = document.getElementById("recommend-modal");
-const recommendModalBackdrop = document.getElementById("recommend-modal-backdrop");
-const recommendModalClose = document.getElementById("recommend-modal-close");
-
-// AI 智慧度菜 DOM
-const aiSettingsBtn = document.getElementById("ai-settings-btn");
-const aiConfigStatus = document.getElementById("ai-config-status");
-const aiPrefChips = document.getElementById("ai-pref-chips");
-const aiNoteInput = document.getElementById("ai-note-input");
-const aiAskBtn = document.getElementById("ai-ask-btn");
-const aiResultArea = document.getElementById("ai-result-area");
-
-// 彈窗 - AI 代理設定
-const aiSettingsModal = document.getElementById("ai-settings-modal");
-const aiSettingsBackdrop = document.getElementById("ai-settings-backdrop");
-const aiSettingsClose = document.getElementById("ai-settings-close");
-const aiSettingsCancel = document.getElementById("ai-settings-cancel");
-const aiSettingsForm = document.getElementById("ai-settings-form");
-const aiWorkerUrlInput = document.getElementById("ai-worker-url");
-const aiPasscodeInput = document.getElementById("ai-passcode");
-const aiClearBtn = document.getElementById("ai-clear-btn");
-
-// 彈窗 - 新增/編輯
-const itemModal = document.getElementById("item-modal");
-const itemModalBackdrop = document.getElementById("item-modal-backdrop");
-const itemModalTitle = document.getElementById("item-modal-title");
-const itemForm = document.getElementById("item-form");
-const itemIdInput = document.getElementById("item-id");
-const presetSelect = document.getElementById("preset-select");
-const managePresetsBtn = document.getElementById("manage-presets-btn");
-const itemNameInput = document.getElementById("item-name");
-const itemCategoryInput = document.getElementById("item-category");
-const itemQtyInput = document.getElementById("item-qty");
-const itemUnitInput = document.getElementById("item-unit");
-const itemExpiryInput = document.getElementById("item-expiry");
-const deleteItemBtn = document.getElementById("delete-item-btn");
-const itemModalCancel = document.getElementById("item-modal-cancel");
-const itemSubmitBtn = document.getElementById("item-submit-btn");
-
-// 公仔編輯 DOM
-const iconPreview = document.getElementById("icon-preview");
-const itemEmojiInput = document.getElementById("item-emoji-input");
-const itemImgInput = document.getElementById("item-img-input");
-const resetIconBtn = document.getElementById("reset-icon-btn");
-const emojiPalette = document.getElementById("emoji-palette");
-const rememberIconChk = document.getElementById("remember-icon-chk");
-
-// 彈窗 - 重複同名食材選擇
-const dupModal = document.getElementById("dup-modal");
-const dupModalBackdrop = document.getElementById("dup-modal-backdrop");
-const dupModalTitle = document.getElementById("dup-modal-title");
-const dupModalDesc = document.getElementById("dup-modal-desc");
-const dupExistingList = document.getElementById("dup-existing-list");
-const dupSeparateBtn = document.getElementById("dup-separate-btn");
-const dupCancelBtn = document.getElementById("dup-cancel-btn");
-
-// 彈窗 - 管理常用食材
-const presetModal = document.getElementById("preset-modal");
-const presetModalBox = document.getElementById("preset-modal-box");
-const presetModalBackdrop = document.getElementById("preset-modal-backdrop");
-const presetModalClose = document.getElementById("preset-modal-close");
-const presetForm = document.getElementById("preset-form");
-const presetEditIndexInput = document.getElementById("preset-edit-index");
-const presetNameInput = document.getElementById("preset-name");
-const presetEmojiInput = document.getElementById("preset-emoji");
-const presetCatInput = document.getElementById("preset-cat");
-const presetUnitInput = document.getElementById("preset-unit");
-const presetSaveBtn = document.getElementById("preset-save-btn");
-const presetCancelEditBtn = document.getElementById("preset-cancel-edit-btn");
-const presetManagerList = document.getElementById("preset-manager-list");
-const presetResetDefaultsBtn = document.getElementById("preset-reset-defaults-btn");
-
-// 彈窗 - 確認煮餸
-const cookModal = document.getElementById("cook-modal");
-const cookModalBackdrop = document.getElementById("cook-modal-backdrop");
-const cookModalTitle = document.getElementById("cook-modal-title");
-const cookModalDesc = document.getElementById("cook-modal-desc");
-const cookDeductList = document.getElementById("cook-deduct-list");
-const cookModalCancel = document.getElementById("cook-modal-cancel");
-const cookModalConfirm = document.getElementById("cook-modal-confirm");
-
-const recipeList = document.getElementById("recipe-list");
-const nutProtein = document.getElementById("nut-protein");
-const nutVeg = document.getElementById("nut-veg");
-const nutCarb = document.getElementById("nut-carb");
-const nutritionAdvice = document.getElementById("nutrition-advice");
-const toastEl = document.getElementById("toast");
-
-// 初始化快選公仔列
-PALETTE_EMOJIS.forEach((em) => {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "emoji-pick-btn";
-  b.textContent = em;
-  b.addEventListener("click", () => {
-    itemEmojiInput.value = em;
-    currentCustomEmoji = em;
-    currentCustomImg = "";
-    iconManuallyChanged = true;
-    resetRequested = false;
-    renderIconPreview();
-  });
-  emojiPalette.appendChild(b);
-});
-
-// 初始化 AI 偏好標籤點選
-aiPrefChips.querySelectorAll(".ai-chip").forEach((chip) => {
-  chip.addEventListener("click", () => chip.classList.toggle("active"));
-});
-
-// 事件綁定
-openAddBtn.addEventListener("click", () => openItemModal(null));
-openRecommendBtn.addEventListener("click", openRecommendModal);
-
-recommendModalBackdrop.addEventListener("click", closeRecommendModal);
-recommendModalClose.addEventListener("click", closeRecommendModal);
-
-aiSettingsBtn.addEventListener("click", openAiSettingsModal);
-aiSettingsBackdrop.addEventListener("click", closeAiSettingsModal);
-aiSettingsClose.addEventListener("click", closeAiSettingsModal);
-aiSettingsCancel.addEventListener("click", closeAiSettingsModal);
-aiAskBtn.addEventListener("click", askAiForDinner);
-
-aiSettingsForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const url = aiWorkerUrlInput.value.trim().replace(/\/+$/, "");
-  const passcode = aiPasscodeInput.value.trim();
-  if (!/^https?:\/\/.+/i.test(url)) {
-    showToast("網址要以 https:// 或 http:// 開頭");
-    return;
-  }
-  aiConfig = { workerUrl: url, passcode };
-  saveJson(AI_CONFIG_KEY, aiConfig);
-  updateAiConfigStatus();
-  closeAiSettingsModal();
-  showToast("已儲存 AI 代理設定！");
-});
-
-aiClearBtn.addEventListener("click", () => {
-  aiConfig = { workerUrl: "", passcode: "" };
-  try {
-    localStorage.removeItem(AI_CONFIG_KEY);
-  } catch (err) {}
-  aiWorkerUrlInput.value = "";
-  aiPasscodeInput.value = "";
-  updateAiConfigStatus();
-  closeAiSettingsModal();
-  showToast("已清除本機 AI 設定");
-});
-
-itemModalBackdrop.addEventListener("click", closeItemModal);
-itemModalCancel.addEventListener("click", closeItemModal);
-
-dupModalBackdrop.addEventListener("click", closeDupModal);
-dupCancelBtn.addEventListener("click", closeDupModal);
-dupSeparateBtn.addEventListener("click", () => {
-  if (!pendingNewItem) return;
-  createNewInventorySlot(pendingNewItem, true);
-});
-
-managePresetsBtn.addEventListener("click", openPresetModal);
-presetModalBackdrop.addEventListener("click", closePresetModal);
-presetModalClose.addEventListener("click", closePresetModal);
-presetCancelEditBtn.addEventListener("click", resetPresetForm);
-
-cookModalBackdrop.addEventListener("click", closeCookModal);
-cookModalCancel.addEventListener("click", closeCookModal);
-cookModalConfirm.addEventListener("click", confirmCook);
-
-presetSelect.addEventListener("change", () => {
-  const val = presetSelect.value;
-  if (val === "") return;
-  const preset = presets[Number(val)];
-  if (!preset) return;
-  itemNameInput.value = preset.name;
-  itemCategoryInput.value = preset.cat;
-  itemUnitInput.value = preset.unit || "份";
-  categoryTouched = true;
-  currentCustomImg = "";
-  if (preset.emoji) {
-    currentCustomEmoji = preset.emoji;
-    itemEmojiInput.value = preset.emoji;
-    iconManuallyChanged = true;
-    resetRequested = false;
-  } else {
-    currentCustomEmoji = "";
-    itemEmojiInput.value = "";
-    iconManuallyChanged = false;
-    resetRequested = false;
-  }
-  updateSubmitLabel();
-  renderIconPreview();
-});
-
-presetForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const name = presetNameInput.value.trim();
-  const cat = presetCatInput.value;
-  const unit = presetUnitInput.value.trim() || "份";
-  const emoji = presetEmojiInput.value.trim();
-  if (!name) return;
-
-  const editIdx = presetEditIndexInput.value;
-  if (editIdx !== "") {
-    presets[Number(editIdx)] = { name, cat, unit, emoji };
-    showToast(`已更新常用「${name}」`);
-  } else {
-    presets.push({ name, cat, unit, emoji });
-    showToast(`已新增常用「${name}」`);
-  }
-  saveJson(PRESETS_KEY, presets);
-  renderPresetOptions();
-  renderPresetManagerList();
-  resetPresetForm();
-});
-
-presetResetDefaultsBtn.addEventListener("click", () => {
-  if (!confirm("確定恢復預設常用食材清單？（唔會影響你雪櫃入面嘅庫存）")) return;
-  presets = DEFAULT_PRESETS.map((p) => ({ ...p }));
-  saveJson(PRESETS_KEY, presets);
-  renderPresetOptions();
-  renderPresetManagerList();
-  resetPresetForm();
-  showToast("已恢復預設常用食材清單");
-});
-
-itemCategoryInput.addEventListener("change", () => {
-  categoryTouched = true;
-  updateSubmitLabel();
-  if (!iconManuallyChanged) renderIconPreview();
-});
-
-itemNameInput.addEventListener("input", () => {
-  if (!categoryTouched && !itemIdInput.value) {
-    const guess = detectCategoryByName(itemNameInput.value.trim());
-    if (guess) {
-      itemCategoryInput.value = guess;
-      updateSubmitLabel();
-    }
-  }
-  if (!iconManuallyChanged) renderIconPreview();
-});
-
-itemEmojiInput.addEventListener("input", () => {
-  const val = itemEmojiInput.value.trim();
-  currentCustomEmoji = val;
-  if (val) {
-    currentCustomImg = "";
-    resetRequested = false;
-  }
-  iconManuallyChanged = true;
-  renderIconPreview();
-});
-
-itemImgInput.addEventListener("change", () => {
-  const file = itemImgInput.files && itemImgInput.files[0];
-  if (!file) return;
-  compressImageToDataUrl(file, 96, 0.78)
-    .then((dataUrl) => {
-      currentCustomImg = dataUrl;
-      currentCustomEmoji = "";
-      itemEmojiInput.value = "";
-      iconManuallyChanged = true;
-      resetRequested = false;
-      renderIconPreview();
-      showToast("已載入自定圖片！");
-    })
-    .catch(() => {
-      showToast("圖片讀取失敗，請換另一張相試下");
-    })
-    .finally(() => {
-      itemImgInput.value = "";
-    });
-});
-
-resetIconBtn.addEventListener("click", () => {
-  currentCustomEmoji = "";
-  currentCustomImg = "";
-  itemEmojiInput.value = "";
-  iconManuallyChanged = true;
-  resetRequested = true;
-  renderIconPreview();
-});
-
-itemForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const id = itemIdInput.value;
-  const name = itemNameInput.value.trim();
-  const category = itemCategoryInput.value;
-  const qty = parseFloat(itemQtyInput.value);
-  const unit = itemUnitInput.value.trim() || "份";
-  const expiry = itemExpiryInput.value;
-  if (!name || isNaN(qty) || qty <= 0 || !expiry) return;
-
-  const iconFields = {
-    customEmoji: currentCustomEmoji,
-    customImg: currentCustomImg,
-    useBuiltInIcon: resetRequested
-  };
-  const rememberIcon = rememberIconChk.checked;
-
-  if (id) {
-    const idx = inventory.findIndex((x) => x.id === id);
-    if (idx > -1) {
-      const prev = inventory[idx];
-      inventory[idx] = { ...prev, name, category, qty: roundQty(qty), unit, expiry, ...iconFields };
-      const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-      if (savedOk) {
-        if (rememberIcon) {
-          applyRememberIcon(name, currentCustomImg, currentCustomEmoji, resetRequested);
-        }
-        showToast(`已更新「${name}」`);
-        closeItemModal();
-        renderFridge();
-      } else {
-        inventory[idx] = prev;
-      }
-    }
-    return;
-  }
-
-  const payload = { name, category, qty: roundQty(qty), unit, expiry, ...iconFields, rememberIcon };
-  const matches = findDuplicateItems(name);
-  if (matches.length > 0) {
-    pendingNewItem = payload;
-    openDupModal(payload, matches);
-    return;
-  }
-
-  createNewInventorySlot(payload, false);
-});
-
-deleteItemBtn.addEventListener("click", () => {
-  const id = itemIdInput.value;
-  if (!id) return;
-  inventory = inventory.filter((x) => x.id !== id);
-  saveJson(STORAGE_KEY, inventory);
-  closeItemModal();
-  renderFridge();
-  showToast("已從庫存拎走");
-});
-
-// AI 設定與呼叫
-function loadAiConfig() {
-  const saved = loadJson(AI_CONFIG_KEY, {});
-  if (!saved || typeof saved !== "object") {
-    return { workerUrl: "", passcode: "" };
-  }
-  return {
-    workerUrl: String(saved.workerUrl || "").trim().replace(/\/+$/, ""),
-    passcode: String(saved.passcode || "").trim()
-  };
-}
-
-function updateAiConfigStatus() {
-  if (!aiConfigStatus) return;
-  if (aiConfig.workerUrl) {
-    aiConfigStatus.textContent = "✅ 已連接 Worker";
-    aiConfigStatus.classList.add("ready");
-  } else {
-    aiConfigStatus.textContent = "未設定 Worker 網址，請先撳右上角「⚙️ 設定」貼上你嘅網址";
-    aiConfigStatus.classList.remove("ready");
-  }
-}
-
-function openAiSettingsModal() {
-  aiWorkerUrlInput.value = aiConfig.workerUrl || "";
-  aiPasscodeInput.value = aiConfig.passcode || "";
-  aiSettingsModal.classList.remove("hidden");
-}
-
-function closeAiSettingsModal() {
-  aiSettingsModal.classList.add("hidden");
-}
-
-function showAiError(msg) {
-  aiResultArea.innerHTML = "";
-  const box = document.createElement("div");
-  box.className = "ai-error";
-  box.textContent = msg;
-  aiResultArea.appendChild(box);
-  aiResultArea.classList.remove("hidden");
-}
-
-function getSelectedAiPrefs() {
-  return [...aiPrefChips.querySelectorAll(".ai-chip.active")].map((b) => b.dataset.pref);
-}
-
-// 強化 JSON 解析：就算 Worker 回傳 mode: "text" 或頭尾有雜訊／程式碼框／<think> 都一樣成功轉卡片
-function extractJsonRecipesFromString(rawText) {
-  if (typeof rawText !== "string") return null;
-  const cleaned = rawText
-    .replace(/^\uFEFF/, "")
-    .replace(/[\u200B-\u200D]/g, "")
-    .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .trim()
-    .replace(/^\x60{3}(?:json)?\s*/i, "")
-    .replace(/\s*\x60{3}$/i, "")
-    .trim();
-
-  function tryParseObj(str) {
-    try {
-      const obj = JSON.parse(str);
-      if (obj && typeof obj === "object" && Array.isArray(obj.recipes)) {
-        return obj;
-      }
-      if (typeof obj === "string") {
-        const nested = JSON.parse(obj);
-        if (nested && typeof nested === "object" && Array.isArray(nested.recipes)) {
-          return nested;
-        }
-      }
-    } catch (err) {}
-    return null;
-  }
-
-  const direct = tryParseObj(cleaned);
-  if (direct) return direct;
-
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start > -1 && end > start) {
-    const sliced = cleaned.slice(start, end + 1);
-    const fromSlice = tryParseObj(sliced);
-    if (fromSlice) return fromSlice;
-
-    const noTrailingComma = sliced.replace(/,\s*([}\]])/g, "$1");
-    const fromFixed = tryParseObj(noTrailingComma);
-    if (fromFixed) return fromFixed;
-  }
-  return null;
-}
-
-function parseAiRecipesPayload(data) {
-  if (!data) return null;
-  if (typeof data === "string") {
-    return extractJsonRecipesFromString(data);
-  }
-  if (data.data && typeof data.data === "object" && Array.isArray(data.data.recipes)) {
-    return data.data;
-  }
-  if (Array.isArray(data.recipes)) {
-    return data;
-  }
-  if (typeof data.data === "string") {
-    const parsedData = extractJsonRecipesFromString(data.data);
-    if (parsedData) return parsedData;
-  }
-  if (typeof data.raw === "string") {
-    const parsedRaw = extractJsonRecipesFromString(data.raw);
-    if (parsedRaw) return parsedRaw;
-  }
-  return null;
-}
-
-async function askAiForDinner() {
-  if (!aiConfig.workerUrl) {
-    showToast("先填好 Cloudflare Worker 網址！");
-    openAiSettingsModal();
-    return;
-  }
-  if (inventory.length === 0) {
-    showAiError("雪櫃暫時冇食材，先按 Memo 紙記低幾樣再問 AI 啦！");
-    return;
-  }
-
-  // 只傳送文字資料，唔會傳送自定圖片 base64；唔傳送常溫調味料；冇有效到期日就唔帶 daysLeft
-  const items = inventory
-    .filter((i) => !isNonFridgeSeasoning(i.name))
-    .slice(0, 60)
-    .map((i) => {
-      const entry = {
-        name: i.name,
-        qty: i.qty,
-        unit: i.unit || "份",
-        category: shelfKeyToLabel(getShelfKey(i)),
-        expiry: i.expiry || ""
-      };
-      const days = daysUntil(i.expiry);
-      if (Number.isFinite(days)) {
-        entry.daysLeft = days;
-      }
-      return entry;
-    });
-
-  if (items.length === 0) {
-    showAiError("目前清單全部係常溫調味料，先加幾樣需要入菜嘅食材再問 AI 啦！");
-    return;
-  }
-
-  aiAskBtn.disabled = true;
-  aiAskBtn.textContent = "諗緊點配搭中…";
-  aiResultArea.innerHTML = "";
-  const loading = document.createElement("div");
-  loading.className = "ai-loading";
-  loading.textContent = "AI 睇緊你雪櫃啲餸同到期日，稍等幾秒…";
-  aiResultArea.appendChild(loading);
-  aiResultArea.classList.remove("hidden");
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
-
-  try {
-    const headers = { "Content-Type": "application/json" };
-    if (aiConfig.passcode) headers["X-App-Passcode"] = aiConfig.passcode;
-
-    const res = await fetch(aiConfig.workerUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        items,
-        preferences: getSelectedAiPrefs(),
-        note: aiNoteInput.value.trim()
-      }),
-      signal: controller.signal
-    });
-
-    let data = null;
-    try {
-      data = await res.json();
-    } catch (err) {
-      data = null;
-    }
-
-    if (!res.ok) {
-      let msg = (data && data.error) || `請求失敗（HTTP ${res.status}），請檢查 Worker 設定或 CORS`;
-      if (res.status === 429) {
-        msg += "（免費模型暫時限速，等幾秒再試一次）";
-      }
-      showAiError(msg);
-      return;
-    }
-
-    lastAiResponse = data;
-    renderAiResponse(data);
-  } catch (err) {
-    if (err && err.name === "AbortError") {
-      showAiError("等太耐超時咗（超過 45 秒），請再試一次。");
-    } else {
-      showAiError("連唔到 Cloudflare Worker，請檢查網址、網絡或 Worker 嘅 ALLOWED_ORIGIN 設定。");
-    }
-  } finally {
-    clearTimeout(timer);
-    aiAskBtn.disabled = false;
-    aiAskBtn.textContent = "✨ 問 AI 今晚煮乜";
-  }
-}
-
-function renderAiResponse(data) {
-  aiResultArea.innerHTML = "";
-  if (!data) {
-    aiResultArea.classList.add("hidden");
-    return;
-  }
-
-  const payload = parseAiRecipesPayload(data);
-  if (payload && Array.isArray(payload.recipes)) {
-    if (payload.recipes.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "ai-raw-text";
-      empty.textContent = "今次 AI 未有回傳菜式，請再撳一次試下！";
-      aiResultArea.appendChild(empty);
-      aiResultArea.classList.remove("hidden");
-      return;
-    }
-
-    // 先計算每張卡配對到幾多「今日到期」同「快到期」庫存（已排除常溫調味料），再穩定排序將今日到期排最頂
-    const evaluatedCards = payload.recipes.map((r, originalIndex) => {
-      const rawUseList = Array.isArray(r.useIngredients)
-        ? r.useIngredients.map(String).filter((s) => !isNonFridgeSeasoning(s))
-        : [];
-      const rawMissList = Array.isArray(r.missing)
-        ? r.missing.map(String).filter((s) => !isNonFridgeSeasoning(s))
-        : [];
-
-      const seenIds = new Set();
-      const matchedHave = [];
-      const matchedNormNames = new Set();
-      const rawMissCandidates = [];
-      let dueTodayHits = 0;
-      let expiringHits = 0;
-
-      function addMatchedItem(matched) {
-        if (!matched || seenIds.has(matched.id) || isNonFridgeSeasoning(matched.name)) return;
-        seenIds.add(matched.id);
-        matchedNormNames.add(normalizeFoodText(matched.name));
-        const days = daysUntil(matched.expiry);
-        if (Number.isFinite(days) && days === 0) dueTodayHits++;
-        if (Number.isFinite(days) && days >= 0 && days <= 3) expiringHits++;
-        matchedHave.push({
-          name: matched.name,
-          qty: 1,
-          matched,
-          days
-        });
-      }
-
-      rawUseList.forEach((ingName) => {
-        const matched = matchInventoryItem(ingName);
-        if (matched) addMatchedItem(matched);
-        else rawMissCandidates.push(ingName);
-      });
-
-      // 如果 AI 唔小心將現有未過期食材寫入 missing，做完全同名／同義詞救回
-      rawMissList.forEach((ingName) => {
-        const exactInv = findExactInventoryMatch(ingName);
-        if (exactInv) {
-          const exactDays = daysUntil(exactInv.expiry);
-          if (!Number.isFinite(exactDays) || exactDays >= 0) {
-            addMatchedItem(exactInv);
-            return;
-          }
-        }
-        rawMissCandidates.push(ingName);
-      });
-
-      const missList = [];
-      const seenMiss = new Set();
-      rawMissCandidates.forEach((s) => {
-        const cleanLabel = String(s || "").trim();
-        if (!cleanLabel || isNonFridgeSeasoning(cleanLabel)) return;
-        const norm = normalizeFoodText(cleanLabel);
-        if (!norm || seenMiss.has(norm) || matchedNormNames.has(norm)) return;
-        seenMiss.add(norm);
-        missList.push(cleanLabel);
-      });
-
-      return { r, originalIndex, matchedHave, missList, dueTodayHits, expiringHits };
-    });
-
-    evaluatedCards.sort((a, b) => {
-      if (b.dueTodayHits !== a.dueTodayHits) return b.dueTodayHits - a.dueTodayHits;
-      if (b.expiringHits !== a.expiringHits) return b.expiringHits - a.expiringHits;
-      return a.originalIndex - b.originalIndex;
-    });
-
-    evaluatedCards.forEach(({ r, matchedHave, missList, dueTodayHits, expiringHits }) => {
-      const card = document.createElement("div");
-      const stateClass = dueTodayHits > 0 ? "due-today" : expiringHits > 0 ? "urgent" : "";
-      card.className = `recipe-card ai-recipe-card ${stateClass}`;
-
-      const top = document.createElement("div");
-      top.className = "recipe-top";
-
-      const title = document.createElement("h3");
-      title.textContent = String(r.name || "AI 建議菜式");
-      top.appendChild(title);
-
-      if (dueTodayHits > 0 || expiringHits > 0) {
-        const badgeGroup = document.createElement("div");
-        badgeGroup.className = "ai-badge-group";
-        if (dueTodayHits > 0) {
-          const todayBadge = document.createElement("span");
-          todayBadge.className = "badge badge-today";
-          todayBadge.textContent = `今日到期 x${dueTodayHits}`;
-          badgeGroup.appendChild(todayBadge);
-        }
-        const soonOnlyHits = expiringHits - dueTodayHits;
-        if (soonOnlyHits > 0) {
-          const urgentBadge = document.createElement("span");
-          urgentBadge.className = "badge badge-accent";
-          urgentBadge.textContent = `清快到期 x${soonOnlyHits}`;
-          badgeGroup.appendChild(urgentBadge);
-        }
-        top.appendChild(badgeGroup);
-      }
-      card.appendChild(top);
-
-      if (Array.isArray(r.nutrition) && r.nutrition.length > 0) {
-        const tags = document.createElement("div");
-        tags.className = "recipe-tags";
-        r.nutrition.forEach((n) => {
-          const tag = document.createElement("span");
-          tag.className = "rtag";
-          tag.textContent = String(n);
-          tags.appendChild(tag);
-        });
-        card.appendChild(tags);
-      }
-
-      const haveText = matchedHave.length
-        ? matchedHave.map((h) => `${h.name}${formatExpiryTag(h.days)}`).join("、")
-        : "未有相符庫存";
-      const missText = missList.length
-        ? missList.join("、")
-        : "齊料！";
-
-      const haveLine = document.createElement("div");
-      haveLine.className = "ing-group ing-have";
-      const haveStrong = document.createElement("strong");
-      haveStrong.textContent = "現有：";
-      haveLine.appendChild(haveStrong);
-      haveLine.appendChild(document.createTextNode(haveText));
-      card.appendChild(haveLine);
-
-      const missLine = document.createElement("div");
-      missLine.className = "ing-group ing-miss";
-      missLine.style.marginBottom = "9px";
-      const missStrong = document.createElement("strong");
-      missStrong.textContent = "仲欠：";
-      missLine.appendChild(missStrong);
-      missLine.appendChild(document.createTextNode(missText));
-      card.appendChild(missLine);
-
-      const cookBtn = document.createElement("button");
-      cookBtn.type = "button";
-      cookBtn.className = "btn btn-primary btn-sm";
-      cookBtn.style.width = "100%";
-      cookBtn.disabled = matchedHave.length === 0;
-      cookBtn.textContent = matchedHave.length > 0
-        ? "今晚就煮呢味（自動扣庫存）"
-        : "暫時冇對應食材可扣";
-      cookBtn.addEventListener("click", () => {
-        if (matchedHave.length === 0) return;
-        openCookModal({
-          recipe: { name: String(r.name || "AI 建議菜式") },
-          have: matchedHave,
-          isAi: true
-        });
-      });
-      card.appendChild(cookBtn);
-
-      aiResultArea.appendChild(card);
-    });
-  } else {
-    const rawBox = document.createElement("div");
-    rawBox.className = "ai-raw-text";
-    rawBox.textContent = String((data && data.raw) || "收到空內容");
-    aiResultArea.appendChild(rawBox);
-  }
-
-  aiResultArea.classList.remove("hidden");
-}
-
-function applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon) {
-  const hadKey = Object.prototype.hasOwnProperty.call(customIcons, name);
-  const prevIcon = customIcons[name];
-  let changed = false;
-
-  if (isSafeDataImage(customImg)) {
-    customIcons[name] = { type: "img", value: customImg };
-    changed = true;
-  } else if (customEmoji) {
-    customIcons[name] = { type: "emoji", value: customEmoji };
-    changed = true;
-  } else if (useBuiltInIcon && hadKey) {
-    delete customIcons[name];
-    changed = true;
-  }
-
-  if (!changed) return true;
-
-  const ok = saveJson(CUSTOM_ICONS_KEY, customIcons, "自定圖片太多，儲存空間已滿，請刪除部分舊圖片");
-  if (!ok) {
-    if (hadKey) customIcons[name] = prevIcon;
-    else delete customIcons[name];
-  } else {
-    renderPresetOptions();
-  }
-  return ok;
-}
-
-function findDuplicateItems(name) {
-  const key = name.trim().toLowerCase();
-  return inventory
-    .filter((x) => (x.name || "").trim().toLowerCase() === key)
-    .sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
-}
-
-function openDupModal(payload, matches) {
-  dupModalTitle.textContent = `已經有「${payload.name}」`;
-  if (matches.length === 1) {
-    dupModalDesc.textContent = "你想直接加落現有數量，定係分開新開一格？";
-  } else {
-    dupModalDesc.textContent = `現有 ${matches.length} 格同名食材，可以揀加落邊一格，或者分開新開一格：`;
-  }
-
-  dupExistingList.innerHTML = "";
-  matches.forEach((existing) => {
-    const card = document.createElement("div");
-    card.className = "dup-option-card";
-
-    const head = document.createElement("div");
-    head.className = "dup-option-head";
-
-    const iconWrap = document.createElement("div");
-    iconWrap.className = "dup-option-icon";
-    iconWrap.appendChild(createIconNode(resolveIcon(existing), "", ""));
-    head.appendChild(iconWrap);
-
-    const textWrap = document.createElement("div");
-    const titleEl = document.createElement("div");
-    titleEl.className = "dup-option-title";
-    titleEl.textContent = `${existing.name}（${existing.qty} ${existing.unit || "份"}）`;
-
-    const metaEl = document.createElement("div");
-    metaEl.className = "dup-option-meta";
-    metaEl.textContent = `${shelfKeyToLabel(getShelfKey(existing))}・到期：${existing.expiry}`;
-    textWrap.appendChild(titleEl);
-    textWrap.appendChild(metaEl);
-    head.appendChild(textWrap);
-    card.appendChild(head);
-
-    const nextQty = roundQty(Number(existing.qty) + Number(payload.qty));
-    const unitLabel = existing.unit || "份";
-    const newUnitLabel = payload.unit || "份";
-
-    let expiryNote = `保留原有到期日 ${existing.expiry}`;
-    if (!existing.expiry || payload.expiry < existing.expiry) {
-      expiryNote = `改用較早到期日 ${payload.expiry}`;
-    } else if (payload.expiry > existing.expiry) {
-      expiryNote = `保留較早到期日 ${existing.expiry}`;
-    }
-
-    const noteEl = document.createElement("div");
-    noteEl.className = "dup-option-note";
-    noteEl.textContent = `合併後變 ${nextQty} ${unitLabel}・${expiryNote}（保留此格公仔）`;
-    card.appendChild(noteEl);
-
-    if (unitLabel !== newUnitLabel) {
-      const warnEl = document.createElement("div");
-      warnEl.className = "dup-option-warn";
-      warnEl.textContent = `⚠️ 單位唔同：現有「${unitLabel}」、新輸入「${newUnitLabel}」`;
-      card.appendChild(warnEl);
-    }
-
-    const mergeBtn = document.createElement("button");
-    mergeBtn.type = "button";
-    mergeBtn.className = "btn btn-primary btn-sm dup-merge-btn";
-    mergeBtn.textContent = `加落現有數量（變 ×${nextQty} ${unitLabel}）`;
-    mergeBtn.addEventListener("click", () => mergeIntoExistingSlot(existing.id));
-    card.appendChild(mergeBtn);
-
-    dupExistingList.appendChild(card);
-  });
-
-  dupModal.classList.remove("hidden");
-}
-
-function closeDupModal() {
-  pendingNewItem = null;
-  dupModal.classList.add("hidden");
-}
-
-function createNewInventorySlot(payload, isSeparate) {
-  const { name, category, qty, unit, expiry, customEmoji, customImg, useBuiltInIcon, rememberIcon } = payload;
-  const newItem = {
-    id: Date.now().toString(),
-    name,
-    category,
-    qty: roundQty(qty),
-    unit,
-    expiry,
-    customEmoji,
-    customImg,
-    useBuiltInIcon
-  };
-  inventory.push(newItem);
-  const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-  if (!savedOk) {
-    inventory.pop();
-    return false;
-  }
-
-  if (rememberIcon) {
-    applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon);
-  }
-
-  const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
-  showToast(isSeparate ? `已另開一格將「${name}」放入${place}！` : `已將「${name}」放入${place}！`);
-  closeDupModal();
-  closeItemModal();
-  renderFridge();
-  return true;
-}
-
-function mergeIntoExistingSlot(targetId) {
-  if (!pendingNewItem) return;
-  const idx = inventory.findIndex((x) => x.id === targetId);
-  if (idx === -1) {
-    closeDupModal();
-    return;
-  }
-
-  const prev = inventory[idx];
-  const addedQty = roundQty(pendingNewItem.qty);
-  const nextQty = roundQty(Number(prev.qty) + addedQty);
-  const nextExpiry = !prev.expiry || (pendingNewItem.expiry && pendingNewItem.expiry < prev.expiry)
-    ? pendingNewItem.expiry
-    : prev.expiry;
-
-  inventory[idx] = { ...prev, qty: nextQty, expiry: nextExpiry };
-  const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-  if (!savedOk) {
-    inventory[idx] = prev;
-    return;
-  }
-
-  if (pendingNewItem.rememberIcon) {
-    applyRememberIcon(
-      pendingNewItem.name,
-      pendingNewItem.customImg,
-      pendingNewItem.customEmoji,
-      pendingNewItem.useBuiltInIcon
-    );
-  }
-
-  const unitLabel = prev.unit || "份";
-  const mergedName = prev.name;
-  closeDupModal();
-  closeItemModal();
-  renderFridge();
-  showToast(`已將 +${addedQty} 併入「${mergedName}」，現共 ${nextQty} ${unitLabel}！`);
-}
-
-function loadJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (err) {
-    return fallback;
-  }
-}
-
-function loadPresets() {
-  try {
-    const raw = localStorage.getItem(PRESETS_KEY);
-    if (raw === null) return DEFAULT_PRESETS.map((p) => ({ ...p }));
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_PRESETS.map((p) => ({ ...p }));
-  } catch (err) {
-    return DEFAULT_PRESETS.map((p) => ({ ...p }));
-  }
-}
-
-function saveJson(key, data, quotaMsg) {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-    return true;
-  } catch (err) {
-    showToast(quotaMsg || "儲存失敗：瀏覽器空間不足");
-    return false;
-  }
-}
-
-function compressImageToDataUrl(file, maxSize, quality) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = maxSize;
-        canvas.height = maxSize;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, maxSize, maxSize);
-        const side = Math.min(img.width, img.height);
-        const sx = (img.width - side) / 2;
-        const sy = (img.height - side) / 2;
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function renderPresetOptions() {
-  presetSelect.innerHTML = "";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "-- 揀常用食材 --";
-  presetSelect.appendChild(placeholder);
-
-  CAT_ORDER.forEach((group) => {
-    const matches = [];
-    presets.forEach((p, idx) => {
-      if (p.cat === group.key) matches.push({ p, idx });
-    });
-    if (matches.length === 0) return;
-
-    const optgroup = document.createElement("optgroup");
-    optgroup.label = group.label;
-    matches.forEach(({ p, idx }) => {
-      const opt = document.createElement("option");
-      opt.value = String(idx);
-      opt.textContent = `${resolvePresetOptionEmoji(p)} ${p.name}`;
-      optgroup.appendChild(opt);
-    });
-    presetSelect.appendChild(optgroup);
-  });
-}
-
-function openPresetModal() {
-  resetPresetForm();
-  renderPresetManagerList();
-  presetModal.classList.remove("hidden");
-}
-
-function closePresetModal() {
-  presetModal.classList.add("hidden");
-}
-
-function resetPresetForm() {
-  presetEditIndexInput.value = "";
-  presetNameInput.value = "";
-  presetEmojiInput.value = "";
-  presetCatInput.value = "蔬果/菌藥";
-  presetUnitInput.value = "份";
-  presetSaveBtn.textContent = "新增常用";
-  presetCancelEditBtn.classList.add("hidden");
-}
-
-function renderPresetManagerList() {
-  presetManagerList.innerHTML = "";
-  if (presets.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "shelf-empty";
-    empty.textContent = "未有常用食材，喺上面新增或撳恢復預設啦！";
-    presetManagerList.appendChild(empty);
-    return;
-  }
-
-  presets.forEach((p, idx) => {
-    const row = document.createElement("div");
-    row.className = "preset-item-row";
-
-    const info = document.createElement("div");
-    info.className = "preset-item-info";
-
-    const iconWrap = document.createElement("span");
-    iconWrap.className = "preset-item-icon";
-    const iconObj = p.emoji
-      ? { type: "emoji", value: p.emoji }
-      : resolveIcon({ name: p.name, category: p.cat });
-    iconWrap.appendChild(createIconNode(iconObj, "mini-icon-img", ""));
-    info.appendChild(iconWrap);
-
-    const textWrap = document.createElement("div");
-    textWrap.className = "preset-item-text";
-    const nameEl = document.createElement("div");
-    nameEl.className = "preset-item-name";
-    nameEl.textContent = p.name;
-    const metaEl = document.createElement("div");
-    metaEl.className = "preset-item-meta";
-    metaEl.textContent = `${p.cat}・${p.unit || "份"}`;
-    textWrap.appendChild(nameEl);
-    textWrap.appendChild(metaEl);
-    info.appendChild(textWrap);
-
-    const actions = document.createElement("div");
-    actions.className = "preset-item-actions";
-
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "btn btn-secondary btn-xs";
-    editBtn.textContent = "編輯";
-    editBtn.addEventListener("click", () => {
-      presetEditIndexInput.value = String(idx);
-      presetNameInput.value = p.name;
-      presetEmojiInput.value = p.emoji || "";
-      presetCatInput.value = p.cat;
-      presetUnitInput.value = p.unit || "份";
-      presetSaveBtn.textContent = "儲存修改";
-      presetCancelEditBtn.classList.remove("hidden");
-      presetModalBox.scrollTo({ top: 0, behavior: "smooth" });
-    });
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn btn-danger btn-xs";
-    delBtn.textContent = "刪除";
-    delBtn.addEventListener("click", () => {
-      const removedName = p.name;
-      presets.splice(idx, 1);
-      saveJson(PRESETS_KEY, presets);
-      resetPresetForm();
-      renderPresetOptions();
-      renderPresetManagerList();
-      showToast(`已刪除常用「${removedName}」`);
-    });
-
-    actions.appendChild(editBtn);
-    actions.appendChild(delBtn);
-
-    row.appendChild(info);
-    row.appendChild(actions);
-    presetManagerList.appendChild(row);
-  });
-}
-
-function toLocalDateStr(dateObj) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-  const d = String(dateObj.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function defaultExpiryStr() {
-  const d = new Date();
-  d.setDate(d.getDate() + 4);
-  return toLocalDateStr(d);
-}
-
-function daysUntil(dateStr) {
-  if (!dateStr) return NaN;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr + "T00:00:00");
-  if (isNaN(target.getTime())) return NaN;
-  return Math.round((target - today) / (1000 * 60 * 60 * 24));
-}
-
-function updateSubmitLabel() {
-  if (itemIdInput.value) {
-    itemSubmitBtn.textContent = "儲存修改";
-  } else if (itemCategoryInput.value === "室溫乾糧") {
-    itemSubmitBtn.textContent = "放入室溫櫃";
-  } else {
-    itemSubmitBtn.textContent = "放入雪櫃";
-  }
-}
-
-function renderIconPreview() {
-  const draftItem = {
-    name: itemNameInput.value.trim(),
-    category: itemCategoryInput.value,
-    customEmoji: currentCustomEmoji,
-    customImg: currentCustomImg,
-    useBuiltInIcon: resetRequested
-  };
-  const iconObj = resolveIcon(draftItem);
-  iconPreview.innerHTML = "";
-  iconPreview.appendChild(createIconNode(iconObj, "", ""));
-}
-
-function openRecommendModal() {
-  updateAiConfigStatus();
-  renderRecommendations();
-  recommendModal.classList.remove("hidden");
-}
-
-function closeRecommendModal() {
-  recommendModal.classList.add("hidden");
-}
-
-function openItemModal(item) {
-  categoryTouched = false;
-  pendingNewItem = null;
-  presetSelect.value = "";
-  rememberIconChk.checked = false;
-
-  if (item) {
-    itemModalTitle.textContent = `編輯「${item.name}」`;
-    itemIdInput.value = item.id;
-    itemNameInput.value = item.name;
-    itemCategoryInput.value = shelfKeyToCategory(getShelfKey(item));
-    itemQtyInput.value = item.qty;
-    itemUnitInput.value = item.unit || "份";
-    itemExpiryInput.value = item.expiry;
-    deleteItemBtn.classList.remove("hidden");
-    categoryTouched = true;
-
-    currentCustomEmoji = item.customEmoji || "";
-    currentCustomImg = item.customImg || "";
-    itemEmojiInput.value = currentCustomEmoji;
-    resetRequested = Boolean(item.useBuiltInIcon);
-    iconManuallyChanged = Boolean(currentCustomEmoji || currentCustomImg || resetRequested);
-  } else {
-    itemModalTitle.textContent = "📝 記錄買咗嘅餸";
-    itemIdInput.value = "";
-    itemNameInput.value = "";
-    itemCategoryInput.value = "蔬果/菌藥";
-    itemQtyInput.value = "1";
-    itemUnitInput.value = "份";
-    itemExpiryInput.value = defaultExpiryStr();
-    deleteItemBtn.classList.add("hidden");
-
-    currentCustomEmoji = "";
-    currentCustomImg = "";
-    itemEmojiInput.value = "";
-    resetRequested = false;
-    iconManuallyChanged = false;
-  }
-
-  updateSubmitLabel();
-  renderIconPreview();
-  itemModal.classList.remove("hidden");
-}
-
-function closeItemModal() {
-  itemModal.classList.add("hidden");
-}
-
-function renderFridge() {
-  const sorted = [...inventory].sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
-  const urgentCount = sorted.filter((i) => daysUntil(i.expiry) <= 3).length;
-
-  if (sorted.length === 0) {
-    memoSummary.textContent = "未有食材紀錄";
-  } else if (urgentCount > 0) {
-    memoSummary.textContent = `${sorted.length} 樣・⚠️ ${urgentCount} 快到期`;
-  } else {
-    memoSummary.textContent = `${sorted.length} 樣・全部新鮮`;
-  }
-
-  magnetDot.classList.toggle("hidden", urgentCount === 0);
-
-  shelfPantry.innerHTML = "";
-  shelfSeason.innerHTML = "";
-  shelfDairy.innerHTML = "";
-  shelfFreezer.innerHTML = "";
-  shelfFresh.innerHTML = "";
-
-  const groups = { pantry: [], season: [], dairy: [], freezer: [], fresh: [] };
-  sorted.forEach((item) => {
-    groups[getShelfKey(item)].push(item);
-  });
-
-  fillShelf(shelfPantry, groups.pantry);
-  fillShelf(shelfSeason, groups.season);
-  fillShelf(shelfDairy, groups.dairy);
-  fillShelf(shelfFreezer, groups.freezer);
-  fillShelf(shelfFresh, groups.fresh);
-}
-
-function fillShelf(container, items) {
-  if (items.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "shelf-empty";
-    empty.textContent = "空空如也";
-    container.appendChild(empty);
-    return;
-  }
-
-  items.forEach((item) => {
-    const days = daysUntil(item.expiry);
-    let cls = "";
-    if (days <= 0) cls = "expired";
-    else if (days <= 3) cls = "soon";
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `food-sprite ${cls}`;
-
-    const qtyBadge = document.createElement("span");
-    qtyBadge.className = "food-qty";
-    qtyBadge.textContent = `×${item.qty}`;
-    btn.appendChild(qtyBadge);
-
-    const iconNode = createIconNode(resolveIcon(item), "food-custom-img", "food-emoji");
-    btn.appendChild(iconNode);
-
-    const nameEl = document.createElement("div");
-    nameEl.className = "food-name";
-    nameEl.textContent = item.name;
-    btn.appendChild(nameEl);
-
-    btn.addEventListener("click", () => openItemModal(item));
-    container.appendChild(btn);
-  });
-}
-
-function findExactInventoryMatch(keyword) {
-  const clean = normalizeFoodText(keyword);
-  if (!clean) return null;
-  const exact = inventory.filter((i) => normalizeFoodText(i.name) === clean);
-  if (exact.length > 0) return sortMatchCandidates(exact)[0];
-  return null;
-}
-
-function matchInventoryItem(keyword) {
-  const clean = normalizeFoodText(keyword);
-  if (!clean) return null;
-
-  // 1. 優先完全同名／同義詞相等（未過期優先，再揀最早到期）
-  const exact = findExactInventoryMatch(clean);
-  if (exact) return exact;
-
-  // 2. 安全模糊包含（「蛋」配「雞蛋」、「奶酪」配「忌廉芝士」、「油」唔會誤配「豉油」）
-  const fuzzy = inventory.filter((i) => {
-    const invName = normalizeFoodText(i.name);
-    if (!invName) return false;
-    const invContainsKey = clean.length >= 2 || SAFE_SINGLE_CHAR_FOODS.has(clean);
-    const keyContainsInv = invName.length >= 2 || SAFE_SINGLE_CHAR_FOODS.has(invName);
-    return (invContainsKey && invName.includes(clean)) || (keyContainsInv && clean.includes(invName));
-  });
-  if (fuzzy.length > 0) return sortMatchCandidates(fuzzy)[0];
-
-  return null;
-}
-
-function evaluateRecipe(recipe) {
-  const have = [];
-  const missing = [];
-  let dueTodayHits = 0;
-  let expiringHits = 0;
-
-  recipe.ingredients.forEach((ing) => {
-    if (isNonFridgeSeasoning(ing.name)) return;
-    const matched = matchInventoryItem(ing.name);
-    if (matched) {
-      const days = daysUntil(matched.expiry);
-      if (Number.isFinite(days) && days === 0) dueTodayHits++;
-      if (Number.isFinite(days) && days >= 0 && days <= 3) expiringHits++;
-      have.push({ ...ing, matched, days });
-    } else {
-      missing.push(ing);
-    }
-  });
-
-  const score = have.length * 10 + dueTodayHits * 25 + expiringHits * 15 - missing.length * 2;
-  return { recipe, have, missing, dueTodayHits, expiringHits, score };
-}
-
-function renderRecommendations() {
-  const recipes = window.RECIPES || [];
-  const evaluated = recipes.map(evaluateRecipe).sort((a, b) => b.score - a.score);
-
-  const topWithItems = evaluated.filter((x) => x.have.length > 0).slice(0, 2);
-  const covered = new Set();
-  topWithItems.forEach((x) => x.recipe.nutrition.forEach((n) => covered.add(n)));
-
-  updateNutBox(nutProtein, covered.has("蛋白質"));
-  updateNutBox(nutVeg, covered.has("蔬菜"));
-  updateNutBox(nutCarb, covered.has("澱粉"));
-
-  const lacking = [];
-  if (!covered.has("蛋白質")) lacking.push("蛋白質（肉/蛋/豆腐）");
-  if (!covered.has("蔬菜")) lacking.push("蔬菜（例如蒜蓉清炒菜心）");
-  if (!covered.has("澱粉")) lacking.push("澱粉（白飯/意粉/薯仔）");
-
-  if (topWithItems.length === 0) {
-    nutritionAdvice.textContent = "先按雪櫃中間張 Memo 紙加入食材，就會自動幫你配搭均衡晚餐！";
-  } else if (lacking.length === 0) {
-    nutritionAdvice.textContent = "好均衡！優先推介菜式齊晒蛋白質、蔬菜同澱粉。";
-  } else {
-    nutritionAdvice.textContent = `建議配埋：${lacking.join("、")}，咁今晚就更加均衡！`;
-  }
-
-  recipeList.innerHTML = "";
-  evaluated.forEach((item) => {
-    const { recipe, have, missing, dueTodayHits, expiringHits } = item;
-    const card = document.createElement("div");
-    const stateClass = dueTodayHits > 0 ? "due-today" : expiringHits > 0 ? "urgent" : "";
-    card.className = `recipe-card ${stateClass}`;
-
-    const haveText = have.length
-      ? have.map((h) => `${h.name}${formatExpiryTag(h.days)}`).join("、")
-      : "未有相符庫存";
-    const missText = missing.length
-      ? missing.map((m) => m.name).join("、")
-      : "齊料！";
-
-    const soonOnlyHits = expiringHits - dueTodayHits;
-    const badgeHtml =
-      (dueTodayHits > 0 ? `<span class="badge badge-today">今日到期 x${dueTodayHits}</span>` : "") +
-      (soonOnlyHits > 0 ? `<span class="badge badge-accent">清快到期 x${soonOnlyHits}</span>` : "");
-
-    card.innerHTML = `
-      <div class="recipe-top">
-        <h3>${escapeHtml(recipe.name)}</h3>
-        ${badgeHtml ? `<div class="ai-badge-group">${badgeHtml}</div>` : ""}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>今晚食乜餸・小雪櫃</title>
+  <link rel="stylesheet" href="style.css?v=12" />
+</head>
+<body>
+  <main class="container">
+    <!-- 雪櫃外上面：室溫儲物櫃 -->
+    <section class="pantry-box" aria-label="室溫儲物櫃">
+      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
+      <div class="shelf-items" id="shelf-pantry"></div>
+    </section>
+
+    <!-- 免開門 4 格遊戲化雪櫃 -->
+    <section class="fridge-stage" aria-label="我個雪櫃">
+      <div class="fridge">
+        <div class="fridge-top-bar">✨ 點擊食物公仔可編輯或改公仔</div>
+
+        <!-- 調味／澱粉／飲料 -->
+        <div class="shelf shelf-season">
+          <div class="shelf-label">調味／澱粉／飲料</div>
+          <div class="shelf-items" id="shelf-season"></div>
+        </div>
+
+        <!-- 蛋奶／豆腐 -->
+        <div class="shelf shelf-dairy">
+          <div class="shelf-label">蛋奶／豆腐</div>
+          <div class="shelf-items" id="shelf-dairy"></div>
+        </div>
+
+        <!-- 中間腰線：左 Memo 紙（新增）+ 右 冰箱貼（今晚推介） -->
+        <div class="memo-divider">
+          <button type="button" class="memo-pad" id="open-add-btn" aria-label="按 Memo 紙記錄買咗嘅餸">
+            <span class="memo-tape" aria-hidden="true"></span>
+            <span class="memo-title">📝 買餸 Memo</span>
+            <span class="memo-summary" id="memo-summary">0 樣食材・全部新鮮</span>
+            <span class="memo-cta">輕按記新餸</span>
+          </button>
+
+          <button type="button" class="magnet-btn" id="open-recommend-btn" aria-label="打開今晚推介">
+            <span class="magnet-dot hidden" id="magnet-dot" aria-hidden="true"></span>
+            <span class="magnet-icon">🍽️</span>
+            <span class="magnet-text">今晚推介</span>
+          </button>
+        </div>
+
+        <!-- 冷凍（肉類／米飯／雪糕） -->
+        <div class="shelf shelf-freezer">
+          <div class="shelf-label">冷凍：肉類／米飯／雪糕</div>
+          <div class="shelf-items" id="shelf-freezer"></div>
+        </div>
+
+        <!-- 蔬果/菌藥 -->
+        <div class="shelf shelf-fresh drawer">
+          <div class="shelf-label">蔬果/菌藥</div>
+          <div class="shelf-items" id="shelf-fresh"></div>
+          <div class="drawer-handle" aria-hidden="true"></div>
+        </div>
       </div>
-      <div class="recipe-tags">
-        ${recipe.nutrition.map((n) => `<span class="rtag">${escapeHtml(n)}</span>`).join("")}
+    </section>
+
+    <div class="legend">
+      <span><i class="dot dot-ok"></i> 新鮮</span>
+      <span><i class="dot dot-warn"></i> 3日內快到期（輕震）</span>
+      <span><i class="dot dot-danger"></i> 已過期（閃紅）</span>
+    </div>
+  </main>
+
+  <!-- 今晚推介彈窗 -->
+  <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
+    <div class="modal-backdrop" id="recommend-modal-backdrop"></div>
+    <div class="modal-box modal-tall">
+      <div class="modal-header-sticky">
+        <h2 id="recommend-modal-title">🍽️ 今晚推介</h2>
+        <button type="button" class="icon-close-btn" id="recommend-modal-close" aria-label="關閉">✕</button>
       </div>
-      <div class="ing-group ing-have"><strong>現有：</strong>${escapeHtml(haveText)}</div>
-      <div class="ing-group ing-miss" style="margin-bottom:9px;"><strong>仲欠：</strong>${escapeHtml(missText)}</div>
-      <button class="btn btn-primary btn-sm" style="width:100%;" ${have.length === 0 ? "disabled" : ""} data-cook="${recipe.id}">
-        ${have.length > 0 ? "今晚就煮呢味（自動扣庫存）" : "暫時冇對應食材可扣"}
-      </button>
-    `;
-    recipeList.appendChild(card);
-  });
 
-  recipeList.querySelectorAll("[data-cook]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = evaluated.find((x) => x.recipe.id === btn.dataset.cook);
-      if (target && target.have.length > 0) openCookModal(target);
-    });
-  });
-}
+      <!-- AI 智慧度菜區（放最頂，經 Cloudflare Worker 代理） -->
+      <section class="ai-panel" aria-label="AI 幫我度今晚食乜">
+        <div class="ai-header">
+          <h3>🤖 AI 幫我度今晚食乜</h3>
+          <button type="button" class="btn-manage btn-ai-gear" id="ai-settings-btn">⚙️ 設定</button>
+        </div>
+        <p id="ai-config-status" class="ai-status-line"></p>
+        <p class="hint">只傳送食材名、數量、位置同到期日（唔會傳送自定圖片）。</p>
 
-function updateNutBox(el, isOk) {
-  el.classList.remove("ok", "missing");
-  el.classList.add(isOk ? "ok" : "missing");
-  el.querySelector(".nut-status").textContent = isOk ? "已包含" : "欠缺";
-}
+        <div class="ai-chips" id="ai-pref-chips">
+          <button type="button" class="ai-chip active" data-pref="清快到期">清快到期</button>
+          <button type="button" class="ai-chip" data-pref="20 分鐘內快手">20 分鐘內快手</button>
+          <button type="button" class="ai-chip" data-pref="湯水暖胃">湯水暖胃</button>
+          <button type="button" class="ai-chip" data-pref="低卡均衡">低卡均衡</button>
+          <button type="button" class="ai-chip" data-pref="一人份">一人份</button>
+          <button type="button" class="ai-chip" data-pref="兩人份">兩人份</button>
+        </div>
 
-function openCookModal(evaluatedItem) {
-  pendingCookRecipe = evaluatedItem;
-  cookSelections = [];
-  cookModalTitle.textContent = `確認煮「${evaluatedItem.recipe.name}」？`;
-  cookModalDesc.textContent = "可以自由調整每樣食材要扣幾多（支援小數，例如 0.25 盒），唔用就取消勾選：";
-  cookDeductList.innerHTML = "";
+        <input type="text" id="ai-note-input" class="ai-note-input" maxlength="100" placeholder="備註（可選）：例如唔想食辣、想用氣炸鍋" />
 
-  evaluatedItem.have.forEach((h) => {
-    const matched = h.matched;
-    const maxQty = Math.max(0, roundQty(Number(matched.qty)));
-    const defaultQty = Math.min(maxQty, Math.max(0, roundQty(Number(h.qty) || 1)));
-    const unitLabel = matched.unit || "份";
-    const step = getDeductStep(unitLabel);
+        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問 AI 今晚煮乜</button>
+        <div id="ai-result-area" class="ai-result-area hidden"></div>
+      </section>
 
-    const sel = {
-      itemId: matched.id,
-      matched,
-      checked: defaultQty > 0,
-      deductQty: defaultQty,
-      rawOverflow: false,
-      maxQty,
-      unitLabel,
-      step
-    };
-    cookSelections.push(sel);
+      <div class="nutrition-panel">
+        <h3>🥗 離線營養均衡檢查</h3>
+        <p class="hint">按你現有優先離線菜式分析（包括雪櫃同室溫庫存）：</p>
+        <div class="nutrition-bars">
+          <div class="nut-item" id="nut-protein">
+            <span class="nut-label">蛋白質</span>
+            <span class="nut-status">檢查中</span>
+          </div>
+          <div class="nut-item" id="nut-veg">
+            <span class="nut-label">蔬菜</span>
+            <span class="nut-status">檢查中</span>
+          </div>
+          <div class="nut-item" id="nut-carb">
+            <span class="nut-label">澱粉</span>
+            <span class="nut-status">檢查中</span>
+          </div>
+        </div>
+        <p id="nutrition-advice" class="advice-text"></p>
+      </div>
 
-    const li = document.createElement("li");
-    li.className = "deduct-row";
+      <div class="section-header">
+        <h3>離線常備食譜（後備）</h3>
+        <span class="badge badge-accent">優先清快到期</span>
+      </div>
+      <div id="recipe-list" class="recipe-list"></div>
+    </div>
+  </div>
 
-    const topRow = document.createElement("div");
-    topRow.className = "deduct-top";
+  <!-- AI 代理設定彈窗（網址與密碼只存本機 localStorage） -->
+  <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
+    <div class="modal-backdrop" id="ai-settings-backdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header-sticky">
+        <h2 id="ai-settings-title">⚙️ AI 代理設定</h2>
+        <button type="button" class="icon-close-btn" id="ai-settings-close" aria-label="關閉">✕</button>
+      </div>
+      <p class="modal-desc">呢啲設定<strong>只會存喺呢部手機瀏覽器</strong>，唔會上傳去 GitHub。真正嘅 OpenRouter API Key 係鎖喺你嘅 Cloudflare Worker 入面。</p>
+      <form id="ai-settings-form" class="item-form">
+        <div class="form-row">
+          <label for="ai-worker-url">Cloudflare Worker 網址</label>
+          <input type="url" id="ai-worker-url" placeholder="https://tonight-meal-ai.xxx.workers.dev" required />
+        </div>
+        <div class="form-row">
+          <label for="ai-passcode">通關密碼（如 Worker 有設 APP_PASSCODE）</label>
+          <input type="password" id="ai-passcode" placeholder="冇設可留空" autocomplete="off" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="ai-clear-btn">清除設定</button>
+          <button type="button" class="btn btn-secondary" id="ai-settings-cancel">取消</button>
+          <button type="submit" class="btn btn-primary">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    const checkLabel = document.createElement("label");
-    checkLabel.className = "deduct-check-label";
+  <!-- 新增 / 編輯食材彈窗 -->
+  <div id="item-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+    <div class="modal-backdrop" id="item-modal-backdrop"></div>
+    <div class="modal-box">
+      <h3 id="item-modal-title">📝 記錄買咗嘅餸</h3>
+      <form id="item-form" class="item-form">
+        <input type="hidden" id="item-id" />
 
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.className = "deduct-checkbox";
-    checkbox.checked = sel.checked;
+        <!-- Preset 常用食材下拉選單 + 管理按鈕 -->
+        <div class="form-row">
+          <label for="preset-select">快選常用食材（可選）</label>
+          <div class="preset-row">
+            <select id="preset-select">
+              <option value="">-- 揀常用食材 --</option>
+            </select>
+            <button type="button" class="btn-manage" id="manage-presets-btn">管理</button>
+          </div>
+        </div>
 
-    const iconNode = createIconNode(resolveIcon(matched), "mini-icon-img", "");
-    const nameSpan = document.createElement("span");
-    nameSpan.textContent = matched.name;
+        <div class="form-row">
+          <label for="item-name">食材名稱（自動配公仔同擺放位置）</label>
+          <input type="text" id="item-name" placeholder="例如：麵包、意粉、汽水、雪糕、雞蛋" required />
+        </div>
 
-    checkLabel.appendChild(checkbox);
-    checkLabel.appendChild(iconNode);
-    checkLabel.appendChild(nameSpan);
+        <!-- 自定 / 修改公仔區塊 -->
+        <div class="form-row">
+          <label>食材公仔（可改 Emoji 或上傳自定圖片）</label>
+          <div class="icon-editor">
+            <div class="icon-preview" id="icon-preview" aria-label="公仔預覽"></div>
+            <div class="icon-controls">
+              <input type="text" id="item-emoji-input" maxlength="16" placeholder="輸入/貼上任意 Emoji" />
+              <div class="icon-btn-row">
+                <label class="mini-action-btn" for="item-img-input">📷 上傳圖片</label>
+                <input type="file" id="item-img-input" accept="image/*" class="hidden" />
+                <button type="button" class="mini-action-btn" id="reset-icon-btn">恢復預設</button>
+              </div>
+            </div>
+          </div>
+          <div class="emoji-palette" id="emoji-palette" aria-label="快選公仔圖示"></div>
+          <label class="remember-row">
+            <input type="checkbox" id="remember-icon-chk" />
+            <span>記住呢個公仔，下次同名食材自動套用</span>
+          </label>
+        </div>
 
-    const previewEl = document.createElement("span");
-    previewEl.className = "deduct-preview";
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="item-category">擺放位置</label>
+            <select id="item-category">
+              <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
+              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
+              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">蔬果/菌藥</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="item-qty">數量</label>
+            <input type="number" id="item-qty" min="0.5" step="0.5" value="1" required />
+          </div>
+        </div>
 
-    topRow.appendChild(checkLabel);
-    topRow.appendChild(previewEl);
-    li.appendChild(topRow);
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="item-unit">單位</label>
+            <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 罐" />
+          </div>
+          <div class="form-row">
+            <label for="item-expiry">到期日</label>
+            <input type="date" id="item-expiry" required />
+          </div>
+        </div>
 
-    const controlsRow = document.createElement("div");
-    controlsRow.className = "deduct-controls";
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger hidden" id="delete-item-btn">刪除</button>
+          <button type="button" class="btn btn-secondary" id="item-modal-cancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="item-submit-btn">放入雪櫃</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    const stepper = document.createElement("div");
-    stepper.className = "deduct-stepper";
+  <!-- 重複同名食材選擇彈窗 -->
+  <div id="dup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
+    <div class="modal-backdrop" id="dup-modal-backdrop"></div>
+    <div class="modal-box">
+      <h3 id="dup-modal-title">已經有同名食材</h3>
+      <p class="modal-desc" id="dup-modal-desc"></p>
+      <div id="dup-existing-list" class="dup-list"></div>
+      <div class="dup-actions">
+        <button type="button" class="btn btn-separate" id="dup-separate-btn">分開新開一格</button>
+        <button type="button" class="btn btn-secondary" id="dup-cancel-btn">取消</button>
+      </div>
+    </div>
+  </div>
 
-    const minusBtn = document.createElement("button");
-    minusBtn.type = "button";
-    minusBtn.className = "deduct-step-btn";
-    minusBtn.textContent = "−";
+  <!-- 管理常用食材彈窗 -->
+  <div id="preset-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
+    <div class="modal-backdrop" id="preset-modal-backdrop"></div>
+    <div class="modal-box modal-tall" id="preset-modal-box">
+      <div class="modal-header-sticky">
+        <h2 id="preset-modal-title">⚙️ 管理常用食材</h2>
+        <button type="button" class="icon-close-btn" id="preset-modal-close" aria-label="關閉">✕</button>
+      </div>
 
-    const qtyInput = document.createElement("input");
-    qtyInput.type = "number";
-    qtyInput.inputMode = "decimal";
-    qtyInput.min = "0";
-    qtyInput.max = String(maxQty);
-    qtyInput.step = "any";
-    qtyInput.className = "deduct-qty-input";
-    qtyInput.value = String(sel.deductQty);
+      <form id="preset-form" class="preset-edit-card">
+        <input type="hidden" id="preset-edit-index" />
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="preset-name">名稱</label>
+            <input type="text" id="preset-name" placeholder="例如：三文魚" required />
+          </div>
+          <div class="form-row">
+            <label for="preset-emoji">指定公仔（可留空）</label>
+            <input type="text" id="preset-emoji" maxlength="16" placeholder="例如：🍣" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="preset-cat">擺放位置</label>
+            <select id="preset-cat">
+              <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
+              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
+              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
+              <option value="蔬果/菌藥">蔬果/菌藥</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="preset-unit">預設單位</label>
+            <input type="text" id="preset-unit" value="份" placeholder="盒 / 袋 / 包" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="preset-cancel-edit-btn">取消編輯</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="preset-save-btn">新增常用</button>
+        </div>
+      </form>
 
-    const plusBtn = document.createElement("button");
-    plusBtn.type = "button";
-    plusBtn.className = "deduct-step-btn";
-    plusBtn.textContent = "+";
+      <div id="preset-manager-list" class="preset-manager-list"></div>
 
-    const unitSpan = document.createElement("span");
-    unitSpan.className = "deduct-unit";
-    unitSpan.textContent = unitLabel;
+      <div class="preset-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="preset-reset-defaults-btn">恢復預設清單</button>
+      </div>
+    </div>
+  </div>
 
-    stepper.appendChild(minusBtn);
-    stepper.appendChild(qtyInput);
-    stepper.appendChild(plusBtn);
-    stepper.appendChild(unitSpan);
-    controlsRow.appendChild(stepper);
+  <!-- 確認煮餸彈窗 -->
+  <div id="cook-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cook-modal-title">
+    <div class="modal-backdrop" id="cook-modal-backdrop"></div>
+    <div class="modal-box">
+      <h3 id="cook-modal-title">確認煮呢味？</h3>
+      <p class="modal-desc" id="cook-modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
+      <ul id="cook-deduct-list" class="deduct-list"></ul>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cook-modal-cancel">取消</button>
+        <button class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
+      </div>
+    </div>
+  </div>
 
-    const chipsWrap = document.createElement("div");
-    chipsWrap.className = "deduct-chips";
+  <div id="toast" class="toast hidden"></div>
 
-    const chipDefs = [];
-    [0.25, 0.5, 1].forEach((val) => {
-      if (val < maxQty) chipDefs.push({ label: String(val), val });
-    });
-    if (maxQty > 0) chipDefs.push({ label: "全用", val: maxQty });
-
-    const chipRefs = chipDefs.map((def) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "deduct-chip";
-      btn.textContent = def.label;
-      btn.addEventListener("click", () => {
-        sel.deductQty = roundQty(def.val);
-        sel.rawOverflow = false;
-        sel.checked = sel.deductQty > 0;
-        checkbox.checked = sel.checked;
-        qtyInput.value = String(sel.deductQty);
-        syncRow();
-        updateCookModalSummary();
-      });
-      chipsWrap.appendChild(btn);
-      return { btn, val: roundQty(def.val) };
-    });
-
-    controlsRow.appendChild(chipsWrap);
-    li.appendChild(controlsRow);
-    cookDeductList.appendChild(li);
-
-    function syncRow() {
-      const clamped = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
-      const willDeduct = sel.checked && clamped > 0;
-      const after = willDeduct ? Math.max(0, roundQty(sel.maxQty - clamped)) : sel.maxQty;
-
-      li.classList.toggle("is-skipped", !willDeduct);
-      previewEl.classList.remove("is-depleted", "is-over");
-
-      if (!sel.checked || clamped <= 0) {
-        previewEl.textContent = `唔扣（維持 ${sel.maxQty} ${sel.unitLabel}）`;
-      } else if (sel.rawOverflow) {
-        previewEl.textContent = `最多 ${sel.maxQty} → 0 ${sel.unitLabel}（用完移除）`;
-        previewEl.classList.add("is-over");
-      } else if (after === 0) {
-        previewEl.textContent = `${sel.maxQty} → 0 ${sel.unitLabel}（用完移除）`;
-        previewEl.classList.add("is-depleted");
-      } else {
-        previewEl.textContent = `${sel.maxQty} → ${after} ${sel.unitLabel}`;
-      }
-
-      minusBtn.disabled = clamped <= 0;
-      plusBtn.disabled = clamped >= sel.maxQty;
-
-      chipRefs.forEach(({ btn, val }) => {
-        btn.classList.toggle("active", willDeduct && clamped === val);
-      });
-    }
-
-    checkbox.addEventListener("change", () => {
-      sel.checked = checkbox.checked;
-      syncRow();
-      updateCookModalSummary();
-    });
-
-    minusBtn.addEventListener("click", () => {
-      const current = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
-      const next = Math.max(0, roundQty(current - sel.step));
-      sel.deductQty = next;
-      sel.rawOverflow = false;
-      sel.checked = next > 0;
-      checkbox.checked = sel.checked;
-      qtyInput.value = String(next);
-      syncRow();
-      updateCookModalSummary();
-    });
-
-    plusBtn.addEventListener("click", () => {
-      const current = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
-      const next = Math.min(sel.maxQty, roundQty(current + sel.step));
-      sel.deductQty = next;
-      sel.rawOverflow = false;
-      sel.checked = next > 0;
-      checkbox.checked = sel.checked;
-      qtyInput.value = String(next);
-      syncRow();
-      updateCookModalSummary();
-    });
-
-    qtyInput.addEventListener("input", () => {
-      const raw = qtyInput.value.trim();
-      if (raw === "") {
-        sel.deductQty = 0;
-        sel.rawOverflow = false;
-        syncRow();
-        updateCookModalSummary();
-        return;
-      }
-      const parsed = parseFloat(raw);
-      if (isNaN(parsed)) return;
-      if (parsed > sel.maxQty) {
-        sel.deductQty = sel.maxQty;
-        sel.rawOverflow = true;
-      } else if (parsed < 0) {
-        sel.deductQty = 0;
-        sel.rawOverflow = false;
-      } else {
-        sel.deductQty = roundQty(parsed);
-        sel.rawOverflow = false;
-      }
-      if (parsed > 0 && !sel.checked) {
-        sel.checked = true;
-        checkbox.checked = true;
-      }
-      syncRow();
-      updateCookModalSummary();
-    });
-
-    qtyInput.addEventListener("blur", () => {
-      const clamped = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
-      sel.deductQty = clamped;
-      sel.rawOverflow = false;
-      qtyInput.value = String(clamped);
-      if (clamped <= 0) {
-        sel.checked = false;
-        checkbox.checked = false;
-      }
-      syncRow();
-      updateCookModalSummary();
-    });
-
-    syncRow();
-  });
-
-  updateCookModalSummary();
-  cookModal.classList.remove("hidden");
-}
-
-function updateCookModalSummary() {
-  const activeCount = cookSelections.filter((sel) => {
-    const qty = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
-    return sel.checked && qty > 0;
-  }).length;
-
-  cookModalConfirm.disabled = activeCount === 0;
-  cookModalConfirm.textContent = activeCount > 0
-    ? `確認扣減（${activeCount} 樣）`
-    : "未揀要扣嘅食材";
-}
-
-function closeCookModal() {
-  pendingCookRecipe = null;
-  cookSelections = [];
-  cookModal.classList.add("hidden");
-}
-
-function confirmCook() {
-  if (!pendingCookRecipe) return;
-  let deductedCount = 0;
-
-  cookSelections.forEach((sel) => {
-    if (!sel.checked) return;
-    const idx = inventory.findIndex((i) => i.id === sel.itemId);
-    if (idx === -1) return;
-
-    const currentQty = Math.max(0, roundQty(Number(inventory[idx].qty)));
-    const amount = roundQty(Math.min(currentQty, Math.max(0, Number(sel.deductQty) || 0)));
-    if (amount <= 0) return;
-
-    const nextQty = roundQty(currentQty - amount);
-    if (nextQty <= 0) inventory.splice(idx, 1);
-    else inventory[idx].qty = nextQty;
-    deductedCount++;
-  });
-
-  if (deductedCount === 0) {
-    showToast("請至少揀一樣份量大於 0 嘅食材");
-    return;
-  }
-
-  saveJson(STORAGE_KEY, inventory);
-  const cookedName = pendingCookRecipe.recipe.name;
-  closeCookModal();
-  renderFridge();
-  renderRecommendations();
-  if (lastAiResponse) renderAiResponse(lastAiResponse);
-  showToast(`已煮好「${cookedName}」，已扣減 ${deductedCount} 樣食材！`);
-}
-
-function showToast(msg) {
-  toastEl.textContent = msg;
-  toastEl.classList.remove("hidden");
-  clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => toastEl.classList.add("hidden"), 2500);
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-// 首次載入
-renderPresetOptions();
-updateAiConfigStatus();
-renderFridge();
+  <script src="recipes.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+</body>
+</html>
