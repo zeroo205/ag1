@@ -1068,7 +1068,7 @@ function buildExpiredBanner() {
   const detail = expiredList
     .map(({ item, days }) => `${item.name}（已過期 ${Math.abs(days)} 日）`)
     .join("、");
-  banner.textContent = `⚠️ 雪櫃有 ${expiredList.length} 樣食材已過期（AI 已避開唔直接入菜）：${detail}`;
+  banner.textContent = `⚠️ 雪櫃有 ${expiredList.length} 樣食材已過期：${detail}`;
   return banner;
 }
 
