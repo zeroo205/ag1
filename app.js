@@ -53,6 +53,26 @@ const SAFE_SINGLE_CHAR_FOODS = new Set([
   "果", "梨", "橙", "蕉", "茶", "糖", "鹽", "醋", "酒"
 ]);
 
+// 扣庫存時用整數 1 做步距嘅離散單位（其他如盒／樽／包／罐／支／袋會用 0.25）
+const DISCRETE_UNITS = new Set([
+  "個", "隻", "片", "條", "塊", "顆", "粒", "碗", "杯", "件", "枚", "串", "對", "根", "瓣", "株", "棵"
+]);
+
+// 唔需要放雪櫃嘅常溫調味料（唔會顯示喺 AI 及離線食譜卡度）
+const NON_FRIDGE_SEASONINGS = new Set([
+  "油", "食油", "煮食油", "菜油", "花生油", "粟米油", "玉米油", "芥花籽油", "橄欖油", "麻油", "香油", "植物油", "大豆油", "葵花籽油", "沙拉油", "沙律油",
+  "鹽", "海鹽", "粗鹽", "幼鹽", "岩鹽", "精鹽",
+  "糖", "白糖", "砂糖", "白砂糖", "細砂糖", "冰糖", "黃糖", "黑糖", "紅糖", "片糖",
+  "胡椒", "胡椒粉", "白胡椒", "白胡椒粉", "黑胡椒", "黑胡椒粉", "黑胡椒碎", "黑胡椒粒", "黑椒", "黑椒粉", "黑椒碎", "黑椒粒",
+  "五香粉", "咖喱粉", "咖哩粉", "辣椒粉", "七味粉", "孜然粉", "花椒粉", "蒜粉", "蒜鹽", "洋蔥粉", "薑粉", "肉桂粉", "紅椒粉",
+  "乾香草", "香草碎", "百里香", "迷迭香", "羅勒葉", "乾羅勒", "牛至", "月桂葉",
+  "雞粉", "味精", "鰹魚粉", "昆布粉", "高湯粉",
+  "生粉", "粟粉", "太白粉", "薯粉", "馬鈴薯粉", "麵粉", "高筋麵粉", "中筋麵粉", "低筋麵粉", "木薯粉", "小蘇打", "梳打粉", "泡打粉",
+  "醋", "白醋", "米醋", "黑醋", "陳醋", "香醋", "蘋果醋", "糯米醋", "意大利黑醋", "義大利黑醋",
+  "料酒", "米酒", "紹興酒", "花雕酒", "清酒", "味醂", "烹飪酒", "廚酒",
+  "豉油", "生抽", "老抽", "醬油", "薄鹽醬油", "蒸魚豉油", "頭抽", "魚露"
+]);
+
 // 港澳／台／內地常見食材同義詞（避免誤把「乳酪」當成「芝士」）
 const FOOD_SYNONYMS = [
   { canonical: "忌廉芝士", aliases: ["奶油奶酪", "奶油芝士", "奶酪芝士", "乳酪芝士", "忌廉起司", "奶油起司", "creamcheese"] },
@@ -92,6 +112,7 @@ let presets = loadPresets();
 let aiConfig = loadAiConfig();
 let lastAiResponse = null;
 let pendingCookRecipe = null;
+let cookSelections = [];
 let pendingNewItem = null;
 let categoryTouched = false;
 
@@ -166,6 +187,11 @@ function roundQty(num) {
   return Math.round(Number(num) * 100) / 100;
 }
 
+function getDeductStep(unit) {
+  const clean = String(unit || "").trim();
+  return DISCRETE_UNITS.has(clean) ? 1 : 0.25;
+}
+
 function normalizeFoodText(str) {
   let s = String(str || "")
     .trim()
@@ -178,6 +204,23 @@ function normalizeFoodText(str) {
     }
   }
   return s;
+}
+
+function isNonFridgeSeasoning(rawName) {
+  const clean = String(rawName || "")
+    .trim()
+    .replace(/（[^）]*）/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\s+/g, "");
+  if (!clean) return false;
+  const parts = clean.split(/[、\/與和及,，]+/).filter(Boolean);
+  if (parts.length === 0) return false;
+  return parts.every((part) => {
+    const s = part
+      .replace(/^(少許|適量|少量|少少|些少|一點點|一點|若干)/, "")
+      .replace(/(少許|適量|少量|少少|些少|一點點|一點|若干)$/, "");
+    return Boolean(s) && (NON_FRIDGE_SEASONINGS.has(s) || NON_FRIDGE_SEASONINGS.has(normalizeFoodText(s)));
+  });
 }
 
 function formatExpiryTag(days) {
@@ -776,21 +819,29 @@ async function askAiForDinner() {
     return;
   }
 
-  // 只傳送文字資料，唔會傳送自定圖片 base64；冇有效到期日就唔帶 daysLeft
-  const items = inventory.slice(0, 60).map((i) => {
-    const entry = {
-      name: i.name,
-      qty: i.qty,
-      unit: i.unit || "份",
-      category: shelfKeyToLabel(getShelfKey(i)),
-      expiry: i.expiry || ""
-    };
-    const days = daysUntil(i.expiry);
-    if (Number.isFinite(days)) {
-      entry.daysLeft = days;
-    }
-    return entry;
-  });
+  // 只傳送文字資料，唔會傳送自定圖片 base64；唔傳送常溫調味料；冇有效到期日就唔帶 daysLeft
+  const items = inventory
+    .filter((i) => !isNonFridgeSeasoning(i.name))
+    .slice(0, 60)
+    .map((i) => {
+      const entry = {
+        name: i.name,
+        qty: i.qty,
+        unit: i.unit || "份",
+        category: shelfKeyToLabel(getShelfKey(i)),
+        expiry: i.expiry || ""
+      };
+      const days = daysUntil(i.expiry);
+      if (Number.isFinite(days)) {
+        entry.daysLeft = days;
+      }
+      return entry;
+    });
+
+  if (items.length === 0) {
+    showAiError("目前清單全部係常溫調味料，先加幾樣需要入菜嘅食材再問 AI 啦！");
+    return;
+  }
 
   aiAskBtn.disabled = true;
   aiAskBtn.textContent = "諗緊點配搭中…";
@@ -859,13 +910,6 @@ function renderAiResponse(data) {
 
   const payload = parseAiRecipesPayload(data);
   if (payload && Array.isArray(payload.recipes)) {
-    if (payload.summary) {
-      const summaryEl = document.createElement("div");
-      summaryEl.className = "ai-summary";
-      summaryEl.textContent = String(payload.summary);
-      aiResultArea.appendChild(summaryEl);
-    }
-
     if (payload.recipes.length === 0) {
       const empty = document.createElement("div");
       empty.className = "ai-raw-text";
@@ -875,10 +919,14 @@ function renderAiResponse(data) {
       return;
     }
 
-    // 先計算每張卡配對到幾多「今日到期」同「快到期」庫存，再穩定排序將今日到期排最頂
+    // 先計算每張卡配對到幾多「今日到期」同「快到期」庫存（已排除常溫調味料），再穩定排序將今日到期排最頂
     const evaluatedCards = payload.recipes.map((r, originalIndex) => {
-      const rawUseList = Array.isArray(r.useIngredients) ? r.useIngredients.map(String) : [];
-      const rawMissList = Array.isArray(r.missing) ? r.missing.map(String) : [];
+      const rawUseList = Array.isArray(r.useIngredients)
+        ? r.useIngredients.map(String).filter((s) => !isNonFridgeSeasoning(s))
+        : [];
+      const rawMissList = Array.isArray(r.missing)
+        ? r.missing.map(String).filter((s) => !isNonFridgeSeasoning(s))
+        : [];
 
       const seenIds = new Set();
       const matchedHave = [];
@@ -888,7 +936,7 @@ function renderAiResponse(data) {
       let expiringHits = 0;
 
       function addMatchedItem(matched) {
-        if (!matched || seenIds.has(matched.id)) return;
+        if (!matched || seenIds.has(matched.id) || isNonFridgeSeasoning(matched.name)) return;
         seenIds.add(matched.id);
         matchedNormNames.add(normalizeFoodText(matched.name));
         const days = daysUntil(matched.expiry);
@@ -925,8 +973,9 @@ function renderAiResponse(data) {
       const seenMiss = new Set();
       rawMissCandidates.forEach((s) => {
         const cleanLabel = String(s || "").trim();
+        if (!cleanLabel || isNonFridgeSeasoning(cleanLabel)) return;
         const norm = normalizeFoodText(cleanLabel);
-        if (!cleanLabel || !norm || seenMiss.has(norm) || matchedNormNames.has(norm)) return;
+        if (!norm || seenMiss.has(norm) || matchedNormNames.has(norm)) return;
         seenMiss.add(norm);
         missList.push(cleanLabel);
       });
@@ -952,7 +1001,7 @@ function renderAiResponse(data) {
       title.textContent = String(r.name || "AI 建議菜式");
       top.appendChild(title);
 
-      if (dueTodayHits > 0 || expiringHits > 0 || r.time) {
+      if (dueTodayHits > 0 || expiringHits > 0) {
         const badgeGroup = document.createElement("div");
         badgeGroup.className = "ai-badge-group";
         if (dueTodayHits > 0) {
@@ -967,12 +1016,6 @@ function renderAiResponse(data) {
           urgentBadge.className = "badge badge-accent";
           urgentBadge.textContent = `清快到期 x${soonOnlyHits}`;
           badgeGroup.appendChild(urgentBadge);
-        }
-        if (r.time) {
-          const timeBadge = document.createElement("span");
-          timeBadge.className = "badge ai-time-badge";
-          timeBadge.textContent = String(r.time);
-          badgeGroup.appendChild(timeBadge);
         }
         top.appendChild(badgeGroup);
       }
@@ -995,7 +1038,7 @@ function renderAiResponse(data) {
         : "未有相符庫存";
       const missText = missList.length
         ? missList.join("、")
-        : "齊料！可以直接煮";
+        : "齊料！";
 
       const haveLine = document.createElement("div");
       haveLine.className = "ing-group ing-have";
@@ -1007,29 +1050,12 @@ function renderAiResponse(data) {
 
       const missLine = document.createElement("div");
       missLine.className = "ing-group ing-miss";
+      missLine.style.marginBottom = "9px";
       const missStrong = document.createElement("strong");
       missStrong.textContent = "仲欠：";
       missLine.appendChild(missStrong);
       missLine.appendChild(document.createTextNode(missText));
       card.appendChild(missLine);
-
-      if (Array.isArray(r.steps) && r.steps.length > 0) {
-        const ol = document.createElement("ol");
-        ol.className = "ai-steps";
-        r.steps.forEach((s) => {
-          const li = document.createElement("li");
-          li.textContent = String(s);
-          ol.appendChild(li);
-        });
-        card.appendChild(ol);
-      }
-
-      if (r.tip) {
-        const tipEl = document.createElement("p");
-        tipEl.className = "recipe-desc";
-        tipEl.textContent = `小貼士：${String(r.tip)}`;
-        card.appendChild(tipEl);
-      }
 
       const cookBtn = document.createElement("button");
       cookBtn.type = "button";
@@ -1630,6 +1656,7 @@ function evaluateRecipe(recipe) {
   let expiringHits = 0;
 
   recipe.ingredients.forEach((ing) => {
+    if (isNonFridgeSeasoning(ing.name)) return;
     const matched = matchInventoryItem(ing.name);
     if (matched) {
       const days = daysUntil(matched.expiry);
@@ -1682,7 +1709,7 @@ function renderRecommendations() {
       : "未有相符庫存";
     const missText = missing.length
       ? missing.map((m) => m.name).join("、")
-      : "齊料！可以直接煮";
+      : "齊料！";
 
     const soonOnlyHits = expiringHits - dueTodayHits;
     const badgeHtml =
@@ -1698,8 +1725,7 @@ function renderRecommendations() {
         ${recipe.nutrition.map((n) => `<span class="rtag">${escapeHtml(n)}</span>`).join("")}
       </div>
       <div class="ing-group ing-have"><strong>現有：</strong>${escapeHtml(haveText)}</div>
-      <div class="ing-group ing-miss"><strong>仲欠：</strong>${escapeHtml(missText)}</div>
-      <p class="recipe-desc">${escapeHtml(recipe.tip)}</p>
+      <div class="ing-group ing-miss" style="margin-bottom:9px;"><strong>仲欠：</strong>${escapeHtml(missText)}</div>
       <button class="btn btn-primary btn-sm" style="width:100%;" ${have.length === 0 ? "disabled" : ""} data-cook="${recipe.id}">
         ${have.length > 0 ? "今晚就煮呢味（自動扣庫存）" : "暫時冇對應食材可扣"}
       </button>
@@ -1723,54 +1749,281 @@ function updateNutBox(el, isOk) {
 
 function openCookModal(evaluatedItem) {
   pendingCookRecipe = evaluatedItem;
+  cookSelections = [];
   cookModalTitle.textContent = `確認煮「${evaluatedItem.recipe.name}」？`;
-  cookModalDesc.textContent = evaluatedItem.isAi
-    ? "AI 食譜會預設每樣相符食材扣除 1 單位（唔同份量之後可按公仔微調）："
-    : "確認後會自動從庫存扣除以下現有食材：";
+  cookModalDesc.textContent = "可以自由調整每樣食材要扣幾多（支援小數，例如 0.25 盒），唔用就取消勾選：";
   cookDeductList.innerHTML = "";
 
   evaluatedItem.have.forEach((h) => {
-    const after = Math.max(0, roundQty(Number(h.matched.qty) - Number(h.qty)));
+    const matched = h.matched;
+    const maxQty = Math.max(0, roundQty(Number(matched.qty)));
+    const defaultQty = Math.min(maxQty, Math.max(0, roundQty(Number(h.qty) || 1)));
+    const unitLabel = matched.unit || "份";
+    const step = getDeductStep(unitLabel);
+
+    const sel = {
+      itemId: matched.id,
+      matched,
+      checked: defaultQty > 0,
+      deductQty: defaultQty,
+      rawOverflow: false,
+      maxQty,
+      unitLabel,
+      step
+    };
+    cookSelections.push(sel);
+
     const li = document.createElement("li");
+    li.className = "deduct-row";
 
-    const left = document.createElement("span");
-    left.className = "deduct-item-left";
-    left.appendChild(createIconNode(resolveIcon(h.matched), "mini-icon-img", ""));
-    left.appendChild(document.createTextNode(" " + h.matched.name));
+    const topRow = document.createElement("div");
+    topRow.className = "deduct-top";
 
-    const right = document.createElement("span");
-    right.textContent = `${h.matched.qty} → ${after} ${h.matched.unit || "份"}`;
+    const checkLabel = document.createElement("label");
+    checkLabel.className = "deduct-check-label";
 
-    li.appendChild(left);
-    li.appendChild(right);
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "deduct-checkbox";
+    checkbox.checked = sel.checked;
+
+    const iconNode = createIconNode(resolveIcon(matched), "mini-icon-img", "");
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = matched.name;
+
+    checkLabel.appendChild(checkbox);
+    checkLabel.appendChild(iconNode);
+    checkLabel.appendChild(nameSpan);
+
+    const previewEl = document.createElement("span");
+    previewEl.className = "deduct-preview";
+
+    topRow.appendChild(checkLabel);
+    topRow.appendChild(previewEl);
+    li.appendChild(topRow);
+
+    const controlsRow = document.createElement("div");
+    controlsRow.className = "deduct-controls";
+
+    const stepper = document.createElement("div");
+    stepper.className = "deduct-stepper";
+
+    const minusBtn = document.createElement("button");
+    minusBtn.type = "button";
+    minusBtn.className = "deduct-step-btn";
+    minusBtn.textContent = "−";
+
+    const qtyInput = document.createElement("input");
+    qtyInput.type = "number";
+    qtyInput.inputMode = "decimal";
+    qtyInput.min = "0";
+    qtyInput.max = String(maxQty);
+    qtyInput.step = "any";
+    qtyInput.className = "deduct-qty-input";
+    qtyInput.value = String(sel.deductQty);
+
+    const plusBtn = document.createElement("button");
+    plusBtn.type = "button";
+    plusBtn.className = "deduct-step-btn";
+    plusBtn.textContent = "+";
+
+    const unitSpan = document.createElement("span");
+    unitSpan.className = "deduct-unit";
+    unitSpan.textContent = unitLabel;
+
+    stepper.appendChild(minusBtn);
+    stepper.appendChild(qtyInput);
+    stepper.appendChild(plusBtn);
+    stepper.appendChild(unitSpan);
+    controlsRow.appendChild(stepper);
+
+    const chipsWrap = document.createElement("div");
+    chipsWrap.className = "deduct-chips";
+
+    const chipDefs = [];
+    [0.25, 0.5, 1].forEach((val) => {
+      if (val < maxQty) chipDefs.push({ label: String(val), val });
+    });
+    if (maxQty > 0) chipDefs.push({ label: "全用", val: maxQty });
+
+    const chipRefs = chipDefs.map((def) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "deduct-chip";
+      btn.textContent = def.label;
+      btn.addEventListener("click", () => {
+        sel.deductQty = roundQty(def.val);
+        sel.rawOverflow = false;
+        sel.checked = sel.deductQty > 0;
+        checkbox.checked = sel.checked;
+        qtyInput.value = String(sel.deductQty);
+        syncRow();
+        updateCookModalSummary();
+      });
+      chipsWrap.appendChild(btn);
+      return { btn, val: roundQty(def.val) };
+    });
+
+    controlsRow.appendChild(chipsWrap);
+    li.appendChild(controlsRow);
     cookDeductList.appendChild(li);
+
+    function syncRow() {
+      const clamped = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
+      const willDeduct = sel.checked && clamped > 0;
+      const after = willDeduct ? Math.max(0, roundQty(sel.maxQty - clamped)) : sel.maxQty;
+
+      li.classList.toggle("is-skipped", !willDeduct);
+      previewEl.classList.remove("is-depleted", "is-over");
+
+      if (!sel.checked || clamped <= 0) {
+        previewEl.textContent = `唔扣（維持 ${sel.maxQty} ${sel.unitLabel}）`;
+      } else if (sel.rawOverflow) {
+        previewEl.textContent = `最多 ${sel.maxQty} → 0 ${sel.unitLabel}（用完移除）`;
+        previewEl.classList.add("is-over");
+      } else if (after === 0) {
+        previewEl.textContent = `${sel.maxQty} → 0 ${sel.unitLabel}（用完移除）`;
+        previewEl.classList.add("is-depleted");
+      } else {
+        previewEl.textContent = `${sel.maxQty} → ${after} ${sel.unitLabel}`;
+      }
+
+      minusBtn.disabled = clamped <= 0;
+      plusBtn.disabled = clamped >= sel.maxQty;
+
+      chipRefs.forEach(({ btn, val }) => {
+        btn.classList.toggle("active", willDeduct && clamped === val);
+      });
+    }
+
+    checkbox.addEventListener("change", () => {
+      sel.checked = checkbox.checked;
+      syncRow();
+      updateCookModalSummary();
+    });
+
+    minusBtn.addEventListener("click", () => {
+      const current = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
+      const next = Math.max(0, roundQty(current - sel.step));
+      sel.deductQty = next;
+      sel.rawOverflow = false;
+      sel.checked = next > 0;
+      checkbox.checked = sel.checked;
+      qtyInput.value = String(next);
+      syncRow();
+      updateCookModalSummary();
+    });
+
+    plusBtn.addEventListener("click", () => {
+      const current = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
+      const next = Math.min(sel.maxQty, roundQty(current + sel.step));
+      sel.deductQty = next;
+      sel.rawOverflow = false;
+      sel.checked = next > 0;
+      checkbox.checked = sel.checked;
+      qtyInput.value = String(next);
+      syncRow();
+      updateCookModalSummary();
+    });
+
+    qtyInput.addEventListener("input", () => {
+      const raw = qtyInput.value.trim();
+      if (raw === "") {
+        sel.deductQty = 0;
+        sel.rawOverflow = false;
+        syncRow();
+        updateCookModalSummary();
+        return;
+      }
+      const parsed = parseFloat(raw);
+      if (isNaN(parsed)) return;
+      if (parsed > sel.maxQty) {
+        sel.deductQty = sel.maxQty;
+        sel.rawOverflow = true;
+      } else if (parsed < 0) {
+        sel.deductQty = 0;
+        sel.rawOverflow = false;
+      } else {
+        sel.deductQty = roundQty(parsed);
+        sel.rawOverflow = false;
+      }
+      if (parsed > 0 && !sel.checked) {
+        sel.checked = true;
+        checkbox.checked = true;
+      }
+      syncRow();
+      updateCookModalSummary();
+    });
+
+    qtyInput.addEventListener("blur", () => {
+      const clamped = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
+      sel.deductQty = clamped;
+      sel.rawOverflow = false;
+      qtyInput.value = String(clamped);
+      if (clamped <= 0) {
+        sel.checked = false;
+        checkbox.checked = false;
+      }
+      syncRow();
+      updateCookModalSummary();
+    });
+
+    syncRow();
   });
 
+  updateCookModalSummary();
   cookModal.classList.remove("hidden");
+}
+
+function updateCookModalSummary() {
+  const activeCount = cookSelections.filter((sel) => {
+    const qty = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
+    return sel.checked && qty > 0;
+  }).length;
+
+  cookModalConfirm.disabled = activeCount === 0;
+  cookModalConfirm.textContent = activeCount > 0
+    ? `確認扣減（${activeCount} 樣）`
+    : "未揀要扣嘅食材";
 }
 
 function closeCookModal() {
   pendingCookRecipe = null;
+  cookSelections = [];
   cookModal.classList.add("hidden");
 }
 
 function confirmCook() {
   if (!pendingCookRecipe) return;
-  pendingCookRecipe.have.forEach((h) => {
-    const idx = inventory.findIndex((i) => i.id === h.matched.id);
-    if (idx > -1) {
-      const nextQty = roundQty(Number(inventory[idx].qty) - Number(h.qty));
-      if (nextQty <= 0) inventory.splice(idx, 1);
-      else inventory[idx].qty = nextQty;
-    }
+  let deductedCount = 0;
+
+  cookSelections.forEach((sel) => {
+    if (!sel.checked) return;
+    const idx = inventory.findIndex((i) => i.id === sel.itemId);
+    if (idx === -1) return;
+
+    const currentQty = Math.max(0, roundQty(Number(inventory[idx].qty)));
+    const amount = roundQty(Math.min(currentQty, Math.max(0, Number(sel.deductQty) || 0)));
+    if (amount <= 0) return;
+
+    const nextQty = roundQty(currentQty - amount);
+    if (nextQty <= 0) inventory.splice(idx, 1);
+    else inventory[idx].qty = nextQty;
+    deductedCount++;
   });
+
+  if (deductedCount === 0) {
+    showToast("請至少揀一樣份量大於 0 嘅食材");
+    return;
+  }
+
   saveJson(STORAGE_KEY, inventory);
   const cookedName = pendingCookRecipe.recipe.name;
   closeCookModal();
   renderFridge();
   renderRecommendations();
   if (lastAiResponse) renderAiResponse(lastAiResponse);
-  showToast(`已煮好「${cookedName}」，庫存已扣減！`);
+  showToast(`已煮好「${cookedName}」，已扣減 ${deductedCount} 樣食材！`);
 }
 
 function showToast(msg) {
