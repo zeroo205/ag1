@@ -1734,13 +1734,13 @@ function renderFridge() {
   if (sorted.length === 0) {
     memoSummary.textContent = "未有食材紀錄";
   } else if (soonOrTodayCount > 0 && expiredCount > 0) {
-    memoSummary.textContent = `${sorted.length} 樣・⚠️ ${soonOrTodayCount} 快到期・${expiredCount} 已過期`;
+    memoSummary.textContent = `${sorted.length} 樣食材\n⚠️ ${soonOrTodayCount} 快到期・${expiredCount} 已過期`;
   } else if (soonOrTodayCount > 0) {
-    memoSummary.textContent = `${sorted.length} 樣・⚠️ ${soonOrTodayCount} 快到期`;
+    memoSummary.textContent = `${sorted.length} 樣食材\n⚠️ ${soonOrTodayCount} 快到期`;
   } else if (expiredCount > 0) {
-    memoSummary.textContent = `${sorted.length} 樣・${expiredCount} 已過期`;
+    memoSummary.textContent = `${sorted.length} 樣食材\n${expiredCount} 已過期`;
   } else {
-    memoSummary.textContent = `${sorted.length} 樣・全部新鮮`;
+    memoSummary.textContent = `${sorted.length} 樣食材\n全部新鮮`;
   }
 
   magnetDot.classList.toggle("hidden", (soonOrTodayCount + expiredCount) === 0);
