@@ -3,6 +3,7 @@ const CUSTOM_ICONS_KEY = "tonight_meal_custom_icons_v1";
 const PRESETS_KEY = "tonight_meal_presets_v1";
 const AI_CONFIG_KEY = "tonight_meal_ai_config_v1";
 const SAVED_RECIPES_KEY = "tonight_meal_saved_recipes_v1";
+const CLOUD_SYNCED_KEY = "tonight_meal_cloud_synced_v1";
 
 const CAT_ORDER = [
   { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
@@ -47,19 +48,16 @@ const DEFAULT_PRESETS = [
   { name: "罐頭", cat: "室溫乾糧", unit: "罐", emoji: "" }
 ];
 
-// 允許安全模糊配對嘅單字食材（避免「油」誤中「豉油」）
 const SAFE_SINGLE_CHAR_FOODS = new Set([
   "蛋", "飯", "魚", "蝦", "肉", "菜", "雞", "豬", "牛", "鴨",
   "薑", "蒜", "蔥", "菇", "椒", "麵", "米", "奶", "豆", "瓜",
   "果", "梨", "橙", "蕉", "茶", "糖", "鹽", "醋", "酒"
 ]);
 
-// 扣庫存時用整數 1 做步距嘅離散單位（其他如盒／樽／包／罐／支／袋會用 0.25）
 const DISCRETE_UNITS = new Set([
   "個", "隻", "片", "條", "塊", "顆", "粒", "碗", "杯", "件", "枚", "串", "對", "根", "瓣", "株", "棵"
 ]);
 
-// 唔需要放雪櫃嘅常溫調味料（唔會顯示喺 AI 及已收藏食譜卡度）
 const NON_FRIDGE_SEASONINGS = new Set([
   "油", "食油", "煮食油", "菜油", "花生油", "粟米油", "玉米油", "芥花籽油", "橄欖油", "麻油", "香油", "植物油", "大豆油", "葵花籽油", "沙拉油", "沙律油",
   "鹽", "海鹽", "粗鹽", "幼鹽", "岩鹽", "精鹽",
@@ -74,7 +72,6 @@ const NON_FRIDGE_SEASONINGS = new Set([
   "豉油", "生抽", "老抽", "醬油", "薄鹽醬油", "蒸魚豉油", "頭抽", "魚露"
 ]);
 
-// 港澳／台／內地常見食材同義詞（避免誤把「乳酪」當成「芝士」）
 const FOOD_SYNONYMS = [
   { canonical: "忌廉芝士", aliases: ["奶油奶酪", "奶油芝士", "奶酪芝士", "乳酪芝士", "忌廉起司", "奶油起司", "creamcheese"] },
   { canonical: "芝士", aliases: ["奶酪", "乾酪", "起司", "起士", "cheese"] },
@@ -116,14 +113,14 @@ let pendingCookRecipe = null;
 let cookSelections = [];
 let pendingNewItem = null;
 let categoryTouched = false;
+let syncInFlight = null;
+let lastSyncTimestamp = 0;
 
-// 編輯中公仔狀態
 let currentCustomEmoji = "";
 let currentCustomImg = "";
 let iconManuallyChanged = false;
 let resetRequested = false;
 
-// 常用快選公仔列
 const PALETTE_EMOJIS = [
   "🥚", "🥛", "🧀", "🧈", "🥩", "🍗", "🐟", "🍤", "🥟", "🍦",
   "🍱", "🍚", "🍜", "🍝", "🍞", "🥫", "🍪", "🥣", "🍅", "🥬",
@@ -131,7 +128,6 @@ const PALETTE_EMOJIS = [
   "🍊", "🍋", "🍌", "🧋", "🍵", "☕", "🧃", "🥤", "🍺", "🫙"
 ];
 
-// 公仔圖示自動配對表（特定關鍵字放前面）
 const EMOJI_MAP = [
   { keys: ["橙汁", "蘋果汁", "葡萄汁", "果汁"], emoji: "🧃" },
   { keys: ["奶茶", "珍珠奶茶"], emoji: "🧋" },
@@ -175,7 +171,6 @@ const EMOJI_MAP = [
   { keys: ["豉油", "蠔油", "油", "醬", "鹽", "糖", "醋", "胡椒"], emoji: "🫙" }
 ];
 
-// 分類自動偵測關鍵字
 const FREEZER_KEYS = ["雪糕", "冰淇淋", "雪條", "冰棒", "冷凍", "急凍"];
 const DRINK_KEYS = ["果汁", "橙汁", "蘋果汁", "葡萄汁", "檸檬茶", "奶茶", "綠茶", "紅茶", "烏龍", "茶", "可樂", "汽水", "梳打", "氣泡水", "咖啡", "飲料", "飲品", "啤酒", "礦泉水", "蒸餾水", "飲用水", "枝裝水"];
 const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油"];
@@ -351,7 +346,199 @@ function createIconNode(iconObj, imgClassName, emojiClassName) {
   return span;
 }
 
+// 雲端同步 Helpers
+function isCloudEnabled() {
+  return Boolean(aiConfig.workerUrl);
+}
+
+function formatHHMM(date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function setSyncStatus(text, tone) {
+  if (!syncStatusLine) return;
+  syncStatusLine.textContent = text;
+  syncStatusLine.classList.remove("ok", "err");
+  if (tone === "ok") syncStatusLine.classList.add("ok");
+  if (tone === "err") syncStatusLine.classList.add("err");
+}
+
+function cacheAllToLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
+    localStorage.setItem(CUSTOM_ICONS_KEY, JSON.stringify(customIcons));
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+    localStorage.setItem(SAVED_RECIPES_KEY, JSON.stringify(savedRecipes));
+  } catch (err) {}
+}
+
+function applyCloudState(state) {
+  if (!state || typeof state !== "object") return;
+  inventory = Array.isArray(state.inventory) ? state.inventory : [];
+  customIcons = state.customIcons && typeof state.customIcons === "object" ? state.customIcons : {};
+  presets = Array.isArray(state.presets)
+    ? state.presets
+    : DEFAULT_PRESETS.map((p) => ({ ...p }));
+  savedRecipes = Array.isArray(state.savedRecipes) ? state.savedRecipes : [];
+
+  cacheAllToLocal();
+  try {
+    localStorage.setItem(CLOUD_SYNCED_KEY, "1");
+  } catch (err) {}
+
+  lastSyncTimestamp = Date.now();
+  setSyncStatus(`☁️ 已同步（${formatHHMM(new Date())}）`, "ok");
+
+  renderPresetOptions();
+  renderFridge();
+  renderRecommendations();
+  if (lastAiResponse) renderAiResponse(lastAiResponse);
+  if (presetModal && !presetModal.classList.contains("hidden")) {
+    renderPresetManagerList();
+  }
+}
+
+async function apiRequest(path, { method = "GET", body = undefined, timeoutMs = 20000 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const headers = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (aiConfig.passcode) headers["X-App-Passcode"] = aiConfig.passcode;
+
+    const res = await fetch(`${aiConfig.workerUrl}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal
+    });
+
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (err) {
+      data = null;
+    }
+
+    if (!res.ok) {
+      if (data && data.state) applyCloudState(data.state);
+      const errMsg = (data && data.error) || `請求失敗（HTTP ${res.status}）`;
+      throw new Error(errMsg);
+    }
+    return data;
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new Error("連線超時，請檢查網絡後再試");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function syncFromCloud({ silent = false, offerImportIfEmpty = false } = {}) {
+  if (!isCloudEnabled()) {
+    setSyncStatus("本機模式（未連接家庭雲端）");
+    return false;
+  }
+  if (syncInFlight) return syncInFlight;
+
+  if (syncNowBtn) syncNowBtn.disabled = true;
+  if (!silent) setSyncStatus("同步中…");
+
+  syncInFlight = (async () => {
+    try {
+      const data = await apiRequest("/api/state");
+      const state = data && data.state;
+      if (!state) throw new Error("雲端回傳格式錯誤");
+
+      const cloudIsEmpty =
+        (!state.inventory || state.inventory.length === 0) &&
+        (!state.savedRecipes || state.savedRecipes.length === 0) &&
+        (!state.customIcons || Object.keys(state.customIcons).length === 0) &&
+        state.presets === null;
+
+      const localHasData =
+        inventory.length > 0 ||
+        savedRecipes.length > 0 ||
+        Object.keys(customIcons || {}).length > 0;
+
+      const syncedBefore = localStorage.getItem(CLOUD_SYNCED_KEY) === "1";
+
+      if (offerImportIfEmpty && !syncedBefore && cloudIsEmpty && localHasData) {
+        const ok = confirm(
+          `偵測到雲端家庭雪櫃暫時係空嘅，而呢部機已有 ${inventory.length} 樣食材／${savedRecipes.length} 個食譜。\n\n要唔要一鍵匯入去雲端同屋企人共用？（按「取消」可之後喺設定手動匯入）`
+        );
+        if (ok) {
+          syncInFlight = null;
+          return await importLocalToCloud({ skipConfirm: true });
+        }
+        setSyncStatus("本機有舊資料未匯入・請入設定按匯入", "err");
+        return false;
+      }
+
+      applyCloudState(state);
+      if (!silent) showToast("已同步最新家庭雪櫃！");
+      return true;
+    } catch (err) {
+      const msg = (err && err.message) || "同步失敗";
+      setSyncStatus(`⚠️ 同步失敗：${msg}`, "err");
+      if (!silent) showToast(msg);
+      return false;
+    } finally {
+      syncInFlight = null;
+      if (syncNowBtn) syncNowBtn.disabled = false;
+    }
+  })();
+
+  return syncInFlight;
+}
+
+async function importLocalToCloud({ skipConfirm = false } = {}) {
+  if (!isCloudEnabled()) {
+    showToast("請先填妥並儲存 Worker 網址");
+    return false;
+  }
+  if (!skipConfirm) {
+    const ok = confirm("會將呢部機現有食材、自定公仔同食譜「合併匯入」去雲端（唔會刪除雲端已有嘅資料）。確定繼續？");
+    if (!ok) return false;
+  }
+
+  if (importLocalBtn) {
+    importLocalBtn.disabled = true;
+    importLocalBtn.textContent = "匯入緊…";
+  }
+  try {
+    const data = await apiRequest("/api/import", {
+      method: "POST",
+      body: {
+        mode: "merge",
+        inventory: loadJson(STORAGE_KEY, []),
+        customIcons: loadJson(CUSTOM_ICONS_KEY, {}),
+        presets: loadPresets(),
+        savedRecipes: loadSavedRecipes()
+      },
+      timeoutMs: 30000
+    });
+    applyCloudState(data.state);
+    showToast("已成功匯入到家庭雲端雪櫃！");
+    return true;
+  } catch (err) {
+    showToast((err && err.message) || "匯入失敗，請檢查網絡或密碼");
+    return false;
+  } finally {
+    if (importLocalBtn) {
+      importLocalBtn.disabled = false;
+      importLocalBtn.textContent = "📤 將呢部機舊資料匯入雲端";
+    }
+  }
+}
+
 // DOM
+const syncStatusLine = document.getElementById("sync-status-line");
+const syncNowBtn = document.getElementById("sync-now-btn");
+const importLocalBtn = document.getElementById("import-local-btn");
+
 const openAddBtn = document.getElementById("open-add-btn");
 const openRecommendBtn = document.getElementById("open-recommend-btn");
 const magnetDot = document.getElementById("magnet-dot");
@@ -363,12 +550,10 @@ const shelfDairy = document.getElementById("shelf-dairy");
 const shelfFreezer = document.getElementById("shelf-freezer");
 const shelfFresh = document.getElementById("shelf-fresh");
 
-// 彈窗 - 菜式推介與收藏
 const recommendModal = document.getElementById("recommend-modal");
 const recommendModalBackdrop = document.getElementById("recommend-modal-backdrop");
 const recommendModalClose = document.getElementById("recommend-modal-close");
 
-// AI 智慧度菜 DOM
 const aiSettingsBtn = document.getElementById("ai-settings-btn");
 const aiConfigStatus = document.getElementById("ai-config-status");
 const aiPrefChips = document.getElementById("ai-pref-chips");
@@ -376,7 +561,6 @@ const aiNoteInput = document.getElementById("ai-note-input");
 const aiAskBtn = document.getElementById("ai-ask-btn");
 const aiResultArea = document.getElementById("ai-result-area");
 
-// 彈窗 - AI 代理設定
 const aiSettingsModal = document.getElementById("ai-settings-modal");
 const aiSettingsBackdrop = document.getElementById("ai-settings-backdrop");
 const aiSettingsClose = document.getElementById("ai-settings-close");
@@ -386,7 +570,6 @@ const aiWorkerUrlInput = document.getElementById("ai-worker-url");
 const aiPasscodeInput = document.getElementById("ai-passcode");
 const aiClearBtn = document.getElementById("ai-clear-btn");
 
-// 彈窗 - 新增/編輯
 const itemModal = document.getElementById("item-modal");
 const itemModalBackdrop = document.getElementById("item-modal-backdrop");
 const itemModalTitle = document.getElementById("item-modal-title");
@@ -403,7 +586,6 @@ const deleteItemBtn = document.getElementById("delete-item-btn");
 const itemModalCancel = document.getElementById("item-modal-cancel");
 const itemSubmitBtn = document.getElementById("item-submit-btn");
 
-// 公仔編輯 DOM
 const iconPreview = document.getElementById("icon-preview");
 const itemEmojiInput = document.getElementById("item-emoji-input");
 const itemImgInput = document.getElementById("item-img-input");
@@ -411,7 +593,6 @@ const resetIconBtn = document.getElementById("reset-icon-btn");
 const emojiPalette = document.getElementById("emoji-palette");
 const rememberIconChk = document.getElementById("remember-icon-chk");
 
-// 彈窗 - 重複同名食材選擇
 const dupModal = document.getElementById("dup-modal");
 const dupModalBackdrop = document.getElementById("dup-modal-backdrop");
 const dupModalTitle = document.getElementById("dup-modal-title");
@@ -420,7 +601,6 @@ const dupExistingList = document.getElementById("dup-existing-list");
 const dupSeparateBtn = document.getElementById("dup-separate-btn");
 const dupCancelBtn = document.getElementById("dup-cancel-btn");
 
-// 彈窗 - 管理常用食材
 const presetModal = document.getElementById("preset-modal");
 const presetModalBox = document.getElementById("preset-modal-box");
 const presetModalBackdrop = document.getElementById("preset-modal-backdrop");
@@ -436,7 +616,6 @@ const presetCancelEditBtn = document.getElementById("preset-cancel-edit-btn");
 const presetManagerList = document.getElementById("preset-manager-list");
 const presetResetDefaultsBtn = document.getElementById("preset-reset-defaults-btn");
 
-// 彈窗 - 確認煮餸
 const cookModal = document.getElementById("cook-modal");
 const cookModalBackdrop = document.getElementById("cook-modal-backdrop");
 const cookModalTitle = document.getElementById("cook-modal-title");
@@ -465,9 +644,29 @@ PALETTE_EMOJIS.forEach((em) => {
   emojiPalette.appendChild(b);
 });
 
-// 初始化 AI 偏好標籤點選
 aiPrefChips.querySelectorAll(".ai-chip").forEach((chip) => {
   chip.addEventListener("click", () => chip.classList.toggle("active"));
+});
+
+// 雲端手動同步 + 自動切返分頁同步
+if (syncNowBtn) {
+  syncNowBtn.addEventListener("click", () => {
+    if (!isCloudEnabled()) {
+      openAiSettingsModal();
+      return;
+    }
+    syncFromCloud({ silent: false, offerImportIfEmpty: true });
+  });
+}
+
+if (importLocalBtn) {
+  importLocalBtn.addEventListener("click", () => importLocalToCloud({ skipConfirm: false }));
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && isCloudEnabled() && Date.now() - lastSyncTimestamp > 3000) {
+    syncFromCloud({ silent: true, offerImportIfEmpty: false });
+  }
 });
 
 // 事件綁定
@@ -483,7 +682,7 @@ aiSettingsClose.addEventListener("click", closeAiSettingsModal);
 aiSettingsCancel.addEventListener("click", closeAiSettingsModal);
 aiAskBtn.addEventListener("click", askAiForMeal);
 
-aiSettingsForm.addEventListener("submit", (e) => {
+aiSettingsForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const url = aiWorkerUrlInput.value.trim().replace(/\/+$/, "");
   const passcode = aiPasscodeInput.value.trim();
@@ -491,23 +690,31 @@ aiSettingsForm.addEventListener("submit", (e) => {
     showToast("網址要以 https:// 或 http:// 開頭");
     return;
   }
+  const prevUrl = aiConfig.workerUrl;
   aiConfig = { workerUrl: url, passcode };
   saveJson(AI_CONFIG_KEY, aiConfig);
+  if (prevUrl !== url) {
+    try {
+      localStorage.removeItem(CLOUD_SYNCED_KEY);
+    } catch (err) {}
+  }
   updateAiConfigStatus();
   closeAiSettingsModal();
-  showToast("已儲存 AI 代理設定！");
+  await syncFromCloud({ silent: false, offerImportIfEmpty: true });
 });
 
 aiClearBtn.addEventListener("click", () => {
   aiConfig = { workerUrl: "", passcode: "" };
   try {
     localStorage.removeItem(AI_CONFIG_KEY);
+    localStorage.removeItem(CLOUD_SYNCED_KEY);
   } catch (err) {}
   aiWorkerUrlInput.value = "";
   aiPasscodeInput.value = "";
   updateAiConfigStatus();
+  setSyncStatus("本機模式（未連接家庭雲端）");
   closeAiSettingsModal();
-  showToast("已清除本機 AI 設定");
+  showToast("已清除本機設定，轉返本機模式");
 });
 
 itemModalBackdrop.addEventListener("click", closeItemModal);
@@ -554,7 +761,7 @@ presetSelect.addEventListener("change", () => {
   renderIconPreview();
 });
 
-presetForm.addEventListener("submit", (e) => {
+presetForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = presetNameInput.value.trim();
   const cat = presetCatInput.value;
@@ -563,27 +770,60 @@ presetForm.addEventListener("submit", (e) => {
   if (!name) return;
 
   const editIdx = presetEditIndexInput.value;
+  const nextPresets = presets.map((p) => ({ ...p }));
   if (editIdx !== "") {
-    presets[Number(editIdx)] = { name, cat, unit, emoji };
-    showToast(`已更新常用「${name}」`);
+    nextPresets[Number(editIdx)] = { name, cat, unit, emoji };
   } else {
-    presets.push({ name, cat, unit, emoji });
-    showToast(`已新增常用「${name}」`);
+    nextPresets.push({ name, cat, unit, emoji });
   }
-  saveJson(PRESETS_KEY, presets);
-  renderPresetOptions();
-  renderPresetManagerList();
-  resetPresetForm();
+
+  presetSaveBtn.disabled = true;
+  try {
+    if (isCloudEnabled()) {
+      const data = await apiRequest("/api/presets", {
+        method: "PUT",
+        body: { presets: nextPresets }
+      });
+      applyCloudState(data.state);
+    } else {
+      presets = nextPresets;
+      saveJson(PRESETS_KEY, presets);
+      renderPresetOptions();
+      renderPresetManagerList();
+    }
+    resetPresetForm();
+    showToast(editIdx !== "" ? `已更新常用「${name}」` : `已新增常用「${name}」`);
+  } catch (err) {
+    showToast((err && err.message) || "儲存常用食材失敗");
+  } finally {
+    presetSaveBtn.disabled = false;
+  }
 });
 
-presetResetDefaultsBtn.addEventListener("click", () => {
+presetResetDefaultsBtn.addEventListener("click", async () => {
   if (!confirm("確定恢復預設常用食材清單？（唔會影響你雪櫃入面嘅庫存）")) return;
-  presets = DEFAULT_PRESETS.map((p) => ({ ...p }));
-  saveJson(PRESETS_KEY, presets);
-  renderPresetOptions();
-  renderPresetManagerList();
-  resetPresetForm();
-  showToast("已恢復預設常用食材清單");
+  const nextPresets = DEFAULT_PRESETS.map((p) => ({ ...p }));
+  presetResetDefaultsBtn.disabled = true;
+  try {
+    if (isCloudEnabled()) {
+      const data = await apiRequest("/api/presets", {
+        method: "PUT",
+        body: { presets: nextPresets }
+      });
+      applyCloudState(data.state);
+    } else {
+      presets = nextPresets;
+      saveJson(PRESETS_KEY, presets);
+      renderPresetOptions();
+      renderPresetManagerList();
+    }
+    resetPresetForm();
+    showToast("已恢復預設常用食材清單");
+  } catch (err) {
+    showToast((err && err.message) || "重設失敗");
+  } finally {
+    presetResetDefaultsBtn.disabled = false;
+  }
 });
 
 itemCategoryInput.addEventListener("change", () => {
@@ -644,7 +884,7 @@ resetIconBtn.addEventListener("click", () => {
   renderIconPreview();
 });
 
-itemForm.addEventListener("submit", (e) => {
+itemForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = itemIdInput.value;
   const name = itemNameInput.value.trim();
@@ -663,20 +903,39 @@ itemForm.addEventListener("submit", (e) => {
 
   if (id) {
     const idx = inventory.findIndex((x) => x.id === id);
-    if (idx > -1) {
-      const prev = inventory[idx];
-      inventory[idx] = { ...prev, name, category, qty: roundQty(qty), unit, expiry, ...iconFields };
-      const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-      if (savedOk) {
-        if (rememberIcon) {
-          applyRememberIcon(name, currentCustomImg, currentCustomEmoji, resetRequested);
-        }
-        showToast(`已更新「${name}」`);
-        closeItemModal();
-        renderFridge();
+    if (idx === -1) {
+      closeItemModal();
+      return;
+    }
+    const prev = inventory[idx];
+    const updatedItem = { ...prev, name, category, qty: roundQty(qty), unit, expiry, ...iconFields };
+
+    itemSubmitBtn.disabled = true;
+    try {
+      if (isCloudEnabled()) {
+        const data = await apiRequest(`/api/items/${encodeURIComponent(id)}`, {
+          method: "PUT",
+          body: { item: updatedItem }
+        });
+        applyCloudState(data.state);
       } else {
-        inventory[idx] = prev;
+        inventory[idx] = updatedItem;
+        const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+        if (!savedOk) {
+          inventory[idx] = prev;
+          return;
+        }
+        renderFridge();
       }
+      if (rememberIcon) {
+        await applyRememberIcon(name, currentCustomImg, currentCustomEmoji, resetRequested);
+      }
+      showToast(`已更新「${name}」`);
+      closeItemModal();
+    } catch (err) {
+      showToast((err && err.message) || "更新失敗，請稍後再試");
+    } finally {
+      itemSubmitBtn.disabled = false;
     }
     return;
   }
@@ -689,17 +948,31 @@ itemForm.addEventListener("submit", (e) => {
     return;
   }
 
-  createNewInventorySlot(payload, false);
+  await createNewInventorySlot(payload, false);
 });
 
-deleteItemBtn.addEventListener("click", () => {
+deleteItemBtn.addEventListener("click", async () => {
   const id = itemIdInput.value;
   if (!id) return;
-  inventory = inventory.filter((x) => x.id !== id);
-  saveJson(STORAGE_KEY, inventory);
-  closeItemModal();
-  renderFridge();
-  showToast("已從庫存拎走");
+  deleteItemBtn.disabled = true;
+  try {
+    if (isCloudEnabled()) {
+      const data = await apiRequest(`/api/items/${encodeURIComponent(id)}`, {
+        method: "DELETE"
+      });
+      applyCloudState(data.state);
+    } else {
+      inventory = inventory.filter((x) => x.id !== id);
+      saveJson(STORAGE_KEY, inventory);
+      renderFridge();
+    }
+    closeItemModal();
+    showToast("已從庫存拎走");
+  } catch (err) {
+    showToast((err && err.message) || "刪除失敗，請稍後再試");
+  } finally {
+    deleteItemBtn.disabled = false;
+  }
 });
 
 // AI 設定與呼叫
@@ -722,7 +995,7 @@ function loadSavedRecipes() {
 function updateAiConfigStatus() {
   if (!aiConfigStatus) return;
   if (aiConfig.workerUrl) {
-    aiConfigStatus.textContent = "✅ 已連接 Worker";
+    aiConfigStatus.textContent = "✅ 已連接家庭雲端 Worker";
     aiConfigStatus.classList.add("ready");
   } else {
     aiConfigStatus.textContent = "未設定 Worker 網址，請先撳右上角「⚙️ 設定」貼上你嘅網址";
@@ -778,7 +1051,6 @@ function buildExpiredBanner() {
   return banner;
 }
 
-// 強化 JSON 解析：就算 Worker 回傳 mode: "text" 或頭尾有雜訊／程式碼框／<think> 都一樣成功轉卡片
 function extractJsonRecipesFromString(rawText) {
   if (typeof rawText !== "string") return null;
   const cleaned = rawText
@@ -815,7 +1087,6 @@ function extractJsonRecipesFromString(rawText) {
     const sliced = cleaned.slice(start, end + 1);
     const fromSlice = tryParseObj(sliced);
     if (fromSlice) return fromSlice;
-
     const noTrailingComma = sliced.replace(/,\s*([}\]])/g, "$1");
     const fromFixed = tryParseObj(noTrailingComma);
     if (fromFixed) return fromFixed;
@@ -825,15 +1096,11 @@ function extractJsonRecipesFromString(rawText) {
 
 function parseAiRecipesPayload(data) {
   if (!data) return null;
-  if (typeof data === "string") {
-    return extractJsonRecipesFromString(data);
-  }
+  if (typeof data === "string") return extractJsonRecipesFromString(data);
   if (data.data && typeof data.data === "object" && Array.isArray(data.data.recipes)) {
     return data.data;
   }
-  if (Array.isArray(data.recipes)) {
-    return data;
-  }
+  if (Array.isArray(data.recipes)) return data;
   if (typeof data.data === "string") {
     const parsedData = extractJsonRecipesFromString(data.data);
     if (parsedData) return parsedData;
@@ -845,41 +1112,72 @@ function parseAiRecipesPayload(data) {
   return null;
 }
 
-function toggleSaveRecipe({ name, ingredients }) {
+async function toggleSaveRecipe({ name, ingredients }) {
   const cleanName = String(name || "").trim();
   if (!cleanName) return false;
   const key = normalizeRecipeKey(cleanName);
-  const existingIdx = savedRecipes.findIndex((r) => normalizeRecipeKey(r.name) === key);
+  const existing = savedRecipes.find((r) => normalizeRecipeKey(r.name) === key);
 
-  if (existingIdx > -1) {
-    savedRecipes.splice(existingIdx, 1);
-    saveJson(SAVED_RECIPES_KEY, savedRecipes);
-    renderRecommendations();
+  if (existing) {
+    if (isCloudEnabled()) {
+      const data = await apiRequest(`/api/recipes/${encodeURIComponent(existing.id)}`, {
+        method: "DELETE"
+      });
+      applyCloudState(data.state);
+    } else {
+      savedRecipes = savedRecipes.filter((r) => r.id !== existing.id);
+      saveJson(SAVED_RECIPES_KEY, savedRecipes);
+      renderRecommendations();
+    }
     showToast(`已從我嘅食譜移除「${cleanName}」`);
     return false;
   }
 
-  savedRecipes.unshift({
+  const newRecipe = {
     id: `sr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: cleanName,
     ingredients: ingredients.map((ing) => ({ name: ing.name, qty: 1 })),
     savedAt: new Date().toISOString()
-  });
-  saveJson(SAVED_RECIPES_KEY, savedRecipes);
-  renderRecommendations();
+  };
+
+  if (isCloudEnabled()) {
+    const data = await apiRequest("/api/recipes", {
+      method: "POST",
+      body: { recipe: newRecipe }
+    });
+    applyCloudState(data.state);
+  } else {
+    savedRecipes.unshift(newRecipe);
+    saveJson(SAVED_RECIPES_KEY, savedRecipes);
+    renderRecommendations();
+  }
   showToast(`已加入「${cleanName}」到我嘅食譜！`);
   return true;
 }
 
-function removeSavedRecipeById(id) {
+async function removeSavedRecipeById(id, btnEl) {
   const target = savedRecipes.find((r) => r.id === id);
   if (!target) return;
   if (!confirm(`確定從我嘅食譜移除「${target.name}」？`)) return;
-  savedRecipes = savedRecipes.filter((r) => r.id !== id);
-  saveJson(SAVED_RECIPES_KEY, savedRecipes);
-  renderRecommendations();
-  if (lastAiResponse) renderAiResponse(lastAiResponse);
-  showToast(`已移除「${target.name}」`);
+  if (btnEl) btnEl.disabled = true;
+  try {
+    if (isCloudEnabled()) {
+      const data = await apiRequest(`/api/recipes/${encodeURIComponent(id)}`, {
+        method: "DELETE"
+      });
+      applyCloudState(data.state);
+    } else {
+      savedRecipes = savedRecipes.filter((r) => r.id !== id);
+      saveJson(SAVED_RECIPES_KEY, savedRecipes);
+      renderRecommendations();
+      if (lastAiResponse) renderAiResponse(lastAiResponse);
+    }
+    showToast(`已移除「${target.name}」`);
+  } catch (err) {
+    showToast((err && err.message) || "移除食譜失敗");
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
 }
 
 async function askAiForMeal() {
@@ -905,9 +1203,7 @@ async function askAiForMeal() {
         expiry: i.expiry || ""
       };
       const days = daysUntil(i.expiry);
-      if (Number.isFinite(days)) {
-        entry.daysLeft = days;
-      }
+      if (Number.isFinite(days)) entry.daysLeft = days;
       return entry;
     });
 
@@ -1002,22 +1298,6 @@ function buildRecipeBadges({ dueTodayHits, expiringHits, expiredHits }) {
   return badgeGroup;
 }
 
-function buildExpiredCardNote({ expiredHave, expiredMiss }) {
-  const parts = [];
-  expiredHave.forEach((h) => {
-    parts.push(`${h.name}（已過期 ${Math.abs(h.days)} 日）`);
-  });
-  expiredMiss.forEach((m) => {
-    parts.push(`${m.label}（雪櫃存貨已過期 ${Math.abs(m.expiredDays)} 日）`);
-  });
-  if (parts.length === 0) return null;
-
-  const note = document.createElement("div");
-  note.className = "expired-card-note";
-  note.textContent = `⚠️ 注意已過期：${parts.join("、")}，煮前請先檢查或棄置。`;
-  return note;
-}
-
 function renderAiResponse(data) {
   aiResultArea.innerHTML = "";
   if (!data) {
@@ -1026,9 +1306,7 @@ function renderAiResponse(data) {
   }
 
   const expiredBanner = buildExpiredBanner();
-  if (expiredBanner) {
-    aiResultArea.appendChild(expiredBanner);
-  }
+  if (expiredBanner) aiResultArea.appendChild(expiredBanner);
 
   const payload = parseAiRecipesPayload(data);
   if (payload && Array.isArray(payload.recipes)) {
@@ -1065,12 +1343,7 @@ function renderAiResponse(data) {
         if (Number.isFinite(days) && days < 0) expiredHits++;
         else if (Number.isFinite(days) && days === 0) dueTodayHits++;
         if (Number.isFinite(days) && days >= 0 && days <= 3) expiringHits++;
-        matchedHave.push({
-          name: matched.name,
-          qty: 1,
-          matched,
-          days
-        });
+        matchedHave.push({ name: matched.name, qty: 1, matched, days });
       }
 
       function addMissCandidate(label, expiredDays) {
@@ -1108,10 +1381,8 @@ function renderAiResponse(data) {
       });
 
       const missList = [...missByNorm.values()].filter((m) => !matchedNormNames.has(normalizeFoodText(m.label)));
-      const expiredHave = matchedHave.filter((h) => Number.isFinite(h.days) && h.days < 0);
       const expiredMiss = missList.filter((m) => Number.isFinite(m.expiredDays) && m.expiredDays < 0);
 
-      // 整理收藏用嘅純淨食材名清單
       const saveIngredients = [];
       const seenSaveNorm = new Set();
       [...matchedHave.map((h) => h.name), ...missList.map((m) => m.label)].forEach((n) => {
@@ -1123,18 +1394,7 @@ function renderAiResponse(data) {
         saveIngredients.push({ name: clean, qty: 1 });
       });
 
-      return {
-        r,
-        originalIndex,
-        matchedHave,
-        missList,
-        saveIngredients,
-        dueTodayHits,
-        expiringHits,
-        expiredHits,
-        expiredHave,
-        expiredMiss
-      };
+      return { r, originalIndex, matchedHave, missList, saveIngredients, dueTodayHits, expiringHits, expiredHits, expiredMiss };
     });
 
     evaluatedCards.sort((a, b) => {
@@ -1144,17 +1404,7 @@ function renderAiResponse(data) {
       return a.originalIndex - b.originalIndex;
     });
 
-    evaluatedCards.forEach(({
-      r,
-      matchedHave,
-      missList,
-      saveIngredients,
-      dueTodayHits,
-      expiringHits,
-      expiredHits,
-      expiredHave,
-      expiredMiss
-    }) => {
+    evaluatedCards.forEach(({ r, matchedHave, missList, saveIngredients, dueTodayHits, expiringHits, expiredHits, expiredMiss }) => {
       const recipeName = String(r.name || "AI 建議菜式").trim();
       const card = document.createElement("div");
       const stateClass = dueTodayHits > 0
@@ -1183,7 +1433,7 @@ function renderAiResponse(data) {
       const missText = missList.length
         ? missList.map((m) => (
           Number.isFinite(m.expiredDays) && m.expiredDays < 0
-            ? `${m.label}（雪櫃存貨已過期 ${Math.abs(m.expiredDays)} 日）`
+            ? `${m.label}（已過期 ${Math.abs(m.expiredDays)} 日）`
             : m.label
         )).join("、")
         : "齊料！";
@@ -1205,9 +1455,6 @@ function renderAiResponse(data) {
       missLine.appendChild(document.createTextNode(missText));
       card.appendChild(missLine);
 
-      const expNote = buildExpiredCardNote({ expiredHave, expiredMiss });
-      if (expNote) card.appendChild(expNote);
-
       const actions = document.createElement("div");
       actions.className = "recipe-actions";
 
@@ -1215,15 +1462,10 @@ function renderAiResponse(data) {
       cookBtn.type = "button";
       cookBtn.className = "btn btn-primary btn-sm recipe-cook-btn";
       cookBtn.disabled = matchedHave.length === 0;
-      cookBtn.textContent = matchedHave.length > 0
-        ? "就煮呢味（扣庫存）"
-        : "暫時冇對應食材可扣";
+      cookBtn.textContent = matchedHave.length > 0 ? "就煮呢味（扣庫存）" : "暫時冇對應食材可扣";
       cookBtn.addEventListener("click", () => {
         if (matchedHave.length === 0) return;
-        openCookModal({
-          recipe: { name: recipeName },
-          have: matchedHave
-        });
+        openCookModal({ recipe: { name: recipeName }, have: matchedHave });
       });
 
       const saveBtn = document.createElement("button");
@@ -1234,9 +1476,16 @@ function renderAiResponse(data) {
         saveBtn.textContent = saved ? "✓ 已加入食譜" : "☆ 加入食譜";
       };
       syncSaveBtn(isRecipeSaved(recipeName));
-      saveBtn.addEventListener("click", () => {
-        const nowSaved = toggleSaveRecipe({ name: recipeName, ingredients: saveIngredients });
-        syncSaveBtn(nowSaved);
+      saveBtn.addEventListener("click", async () => {
+        saveBtn.disabled = true;
+        try {
+          const nowSaved = await toggleSaveRecipe({ name: recipeName, ingredients: saveIngredients });
+          syncSaveBtn(nowSaved);
+        } catch (err) {
+          showToast((err && err.message) || "操作失敗，請稍後再試");
+        } finally {
+          saveBtn.disabled = false;
+        }
       });
 
       actions.appendChild(cookBtn);
@@ -1255,23 +1504,36 @@ function renderAiResponse(data) {
   aiResultArea.classList.remove("hidden");
 }
 
-function applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon) {
-  const hadKey = Object.prototype.hasOwnProperty.call(customIcons, name);
-  const prevIcon = customIcons[name];
-  let changed = false;
-
+async function applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon) {
+  let iconPayload = undefined;
   if (isSafeDataImage(customImg)) {
-    customIcons[name] = { type: "img", value: customImg };
-    changed = true;
+    iconPayload = { type: "img", value: customImg };
   } else if (customEmoji) {
-    customIcons[name] = { type: "emoji", value: customEmoji };
-    changed = true;
-  } else if (useBuiltInIcon && hadKey) {
-    delete customIcons[name];
-    changed = true;
+    iconPayload = { type: "emoji", value: customEmoji };
+  } else if (useBuiltInIcon && Object.prototype.hasOwnProperty.call(customIcons, name)) {
+    iconPayload = null;
+  } else {
+    return true;
   }
 
-  if (!changed) return true;
+  if (isCloudEnabled()) {
+    try {
+      const data = await apiRequest("/api/custom-icons", {
+        method: "PUT",
+        body: { name, icon: iconPayload }
+      });
+      applyCloudState(data.state);
+      return true;
+    } catch (err) {
+      showToast((err && err.message) || "記住公仔失敗");
+      return false;
+    }
+  }
+
+  const hadKey = Object.prototype.hasOwnProperty.call(customIcons, name);
+  const prevIcon = customIcons[name];
+  if (iconPayload === null) delete customIcons[name];
+  else customIcons[name] = iconPayload;
 
   const ok = saveJson(CUSTOM_ICONS_KEY, customIcons, "自定圖片太多，儲存空間已滿，請刪除部分舊圖片");
   if (!ok) {
@@ -1351,7 +1613,7 @@ function openDupModal(payload, matches) {
     mergeBtn.type = "button";
     mergeBtn.className = "btn btn-primary btn-sm dup-merge-btn";
     mergeBtn.textContent = `加落現有數量（變 ×${nextQty} ${unitLabel}）`;
-    mergeBtn.addEventListener("click", () => mergeIntoExistingSlot(existing.id));
+    mergeBtn.addEventListener("click", () => mergeIntoExistingSlot(existing.id, mergeBtn));
     card.appendChild(mergeBtn);
 
     dupExistingList.appendChild(card);
@@ -1365,10 +1627,10 @@ function closeDupModal() {
   dupModal.classList.add("hidden");
 }
 
-function createNewInventorySlot(payload, isSeparate) {
+async function createNewInventorySlot(payload, isSeparate) {
   const { name, category, qty, unit, expiry, customEmoji, customImg, useBuiltInIcon, rememberIcon } = payload;
   const newItem = {
-    id: Date.now().toString(),
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name,
     category,
     qty: roundQty(qty),
@@ -1378,26 +1640,45 @@ function createNewInventorySlot(payload, isSeparate) {
     customImg,
     useBuiltInIcon
   };
-  inventory.push(newItem);
-  const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-  if (!savedOk) {
-    inventory.pop();
+
+  dupSeparateBtn.disabled = true;
+  itemSubmitBtn.disabled = true;
+  try {
+    if (isCloudEnabled()) {
+      const data = await apiRequest("/api/items", {
+        method: "POST",
+        body: { item: newItem }
+      });
+      applyCloudState(data.state);
+    } else {
+      inventory.push(newItem);
+      const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+      if (!savedOk) {
+        inventory.pop();
+        return false;
+      }
+      renderFridge();
+    }
+
+    if (rememberIcon) {
+      await applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon);
+    }
+
+    const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
+    showToast(isSeparate ? `已另開一格將「${name}」放入${place}！` : `已將「${name}」放入${place}！`);
+    closeDupModal();
+    closeItemModal();
+    return true;
+  } catch (err) {
+    showToast((err && err.message) || "新增失敗，請稍後再試");
     return false;
+  } finally {
+    dupSeparateBtn.disabled = false;
+    itemSubmitBtn.disabled = false;
   }
-
-  if (rememberIcon) {
-    applyRememberIcon(name, customImg, customEmoji, useBuiltInIcon);
-  }
-
-  const place = category === "室溫乾糧" ? "室溫儲物櫃" : "雪櫃";
-  showToast(isSeparate ? `已另開一格將「${name}」放入${place}！` : `已將「${name}」放入${place}！`);
-  closeDupModal();
-  closeItemModal();
-  renderFridge();
-  return true;
 }
 
-function mergeIntoExistingSlot(targetId) {
+async function mergeIntoExistingSlot(targetId, btnEl) {
   if (!pendingNewItem) return;
   const idx = inventory.findIndex((x) => x.id === targetId);
   if (idx === -1) {
@@ -1407,33 +1688,58 @@ function mergeIntoExistingSlot(targetId) {
 
   const prev = inventory[idx];
   const addedQty = roundQty(pendingNewItem.qty);
-  const nextQty = roundQty(Number(prev.qty) + addedQty);
-  const nextExpiry = !prev.expiry || (pendingNewItem.expiry && pendingNewItem.expiry < prev.expiry)
-    ? pendingNewItem.expiry
-    : prev.expiry;
+  const newExpiry = pendingNewItem.expiry || "";
+  const rememberPayload = {
+    rememberIcon: pendingNewItem.rememberIcon,
+    name: pendingNewItem.name,
+    customImg: pendingNewItem.customImg,
+    customEmoji: pendingNewItem.customEmoji,
+    useBuiltInIcon: pendingNewItem.useBuiltInIcon
+  };
 
-  inventory[idx] = { ...prev, qty: nextQty, expiry: nextExpiry };
-  const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
-  if (!savedOk) {
-    inventory[idx] = prev;
-    return;
+  if (btnEl) btnEl.disabled = true;
+  dupSeparateBtn.disabled = true;
+  try {
+    if (isCloudEnabled()) {
+      const data = await apiRequest(`/api/items/${encodeURIComponent(targetId)}/merge`, {
+        method: "POST",
+        body: { qty: addedQty, expiry: newExpiry }
+      });
+      applyCloudState(data.state);
+    } else {
+      const nextQty = roundQty(Number(prev.qty) + addedQty);
+      const nextExpiry = !prev.expiry || (newExpiry && newExpiry < prev.expiry) ? newExpiry : prev.expiry;
+      inventory[idx] = { ...prev, qty: nextQty, expiry: nextExpiry };
+      const savedOk = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+      if (!savedOk) {
+        inventory[idx] = prev;
+        return;
+      }
+      renderFridge();
+    }
+
+    if (rememberPayload.rememberIcon) {
+      await applyRememberIcon(
+        rememberPayload.name,
+        rememberPayload.customImg,
+        rememberPayload.customEmoji,
+        rememberPayload.useBuiltInIcon
+      );
+    }
+
+    const latest = inventory.find((x) => x.id === targetId);
+    const displayQty = latest ? latest.qty : roundQty(Number(prev.qty) + addedQty);
+    const unitLabel = (latest && latest.unit) || prev.unit || "份";
+    closeDupModal();
+    closeItemModal();
+    showToast(`已將 +${addedQty} 併入「${prev.name}」，現共 ${displayQty} ${unitLabel}！`);
+  } catch (err) {
+    showToast((err && err.message) || "合併失敗，請稍後再試");
+    closeDupModal();
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+    dupSeparateBtn.disabled = false;
   }
-
-  if (pendingNewItem.rememberIcon) {
-    applyRememberIcon(
-      pendingNewItem.name,
-      pendingNewItem.customImg,
-      pendingNewItem.customEmoji,
-      pendingNewItem.useBuiltInIcon
-    );
-  }
-
-  const unitLabel = prev.unit || "份";
-  const mergedName = prev.name;
-  closeDupModal();
-  closeItemModal();
-  renderFridge();
-  showToast(`已將 +${addedQty} 併入「${mergedName}」，現共 ${nextQty} ${unitLabel}！`);
 }
 
 function loadJson(key, fallback) {
@@ -1597,14 +1903,30 @@ function renderPresetManagerList() {
     delBtn.type = "button";
     delBtn.className = "btn btn-danger btn-xs";
     delBtn.textContent = "刪除";
-    delBtn.addEventListener("click", () => {
+    delBtn.addEventListener("click", async () => {
       const removedName = p.name;
-      presets.splice(idx, 1);
-      saveJson(PRESETS_KEY, presets);
-      resetPresetForm();
-      renderPresetOptions();
-      renderPresetManagerList();
-      showToast(`已刪除常用「${removedName}」`);
+      const nextPresets = presets.filter((_, i) => i !== idx);
+      delBtn.disabled = true;
+      try {
+        if (isCloudEnabled()) {
+          const data = await apiRequest("/api/presets", {
+            method: "PUT",
+            body: { presets: nextPresets }
+          });
+          applyCloudState(data.state);
+        } else {
+          presets = nextPresets;
+          saveJson(PRESETS_KEY, presets);
+          renderPresetOptions();
+          renderPresetManagerList();
+        }
+        resetPresetForm();
+        showToast(`已刪除常用「${removedName}」`);
+      } catch (err) {
+        showToast((err && err.message) || "刪除常用食材失敗");
+      } finally {
+        delBtn.disabled = false;
+      }
     });
 
     actions.appendChild(editBtn);
@@ -1666,6 +1988,9 @@ function openRecommendModal() {
   renderRecommendations();
   if (lastAiResponse) renderAiResponse(lastAiResponse);
   recommendModal.classList.remove("hidden");
+  if (isCloudEnabled() && Date.now() - lastSyncTimestamp > 3000) {
+    syncFromCloud({ silent: true, offerImportIfEmpty: false });
+  }
 }
 
 function closeRecommendModal() {
@@ -1873,7 +2198,6 @@ function evaluateSavedRecipe(recipe) {
     }
   });
 
-  const expiredHave = have.filter((h) => Number.isFinite(h.days) && h.days < 0);
   const score =
     dueTodayHits * 25 +
     expiringHits * 15 +
@@ -1881,7 +2205,7 @@ function evaluateSavedRecipe(recipe) {
     expiredHits * 8 -
     missing.length * 2;
 
-  return { recipe, have, missing, dueTodayHits, expiringHits, expiredHits, expiredHave, score };
+  return { recipe, have, missing, dueTodayHits, expiringHits, expiredHits, score };
 }
 
 function renderRecommendations() {
@@ -1891,7 +2215,7 @@ function renderRecommendations() {
   if (savedRecipes.length === 0) {
     const empty = document.createElement("div");
     empty.className = "saved-recipes-empty";
-    empty.textContent = "仲未有收藏食譜。問完 AI 之後，撳卡片上面嘅「☆ 加入食譜」就會記喺呢度，方便隨時再用或者刪除！";
+    empty.textContent = "仲未有收藏食譜。問完 AI 之後，撳卡片上面嘅「☆ 加入食譜」就會記喺呢度，方便全屋隨時再用！";
     recipeList.appendChild(empty);
     return;
   }
@@ -1899,7 +2223,7 @@ function renderRecommendations() {
   const evaluated = savedRecipes.map(evaluateSavedRecipe).sort((a, b) => b.score - a.score);
 
   evaluated.forEach((item) => {
-    const { recipe, have, missing, dueTodayHits, expiringHits, expiredHits, expiredHave } = item;
+    const { recipe, have, missing, dueTodayHits, expiringHits, expiredHits } = item;
     const card = document.createElement("div");
     const stateClass = dueTodayHits > 0
       ? "due-today"
@@ -1945,9 +2269,6 @@ function renderRecommendations() {
     missLine.appendChild(document.createTextNode(missText));
     card.appendChild(missLine);
 
-    const expNote = buildExpiredCardNote({ expiredHave, expiredMiss: [] });
-    if (expNote) card.appendChild(expNote);
-
     const actions = document.createElement("div");
     actions.className = "recipe-actions";
 
@@ -1964,7 +2285,7 @@ function renderRecommendations() {
     delBtn.type = "button";
     delBtn.className = "btn btn-danger btn-sm btn-remove-recipe";
     delBtn.textContent = "移除";
-    delBtn.addEventListener("click", () => removeSavedRecipeById(recipe.id));
+    delBtn.addEventListener("click", () => removeSavedRecipeById(recipe.id, delBtn));
 
     actions.appendChild(cookBtn);
     actions.appendChild(delBtn);
@@ -2233,37 +2554,54 @@ function closeCookModal() {
   cookModal.classList.add("hidden");
 }
 
-function confirmCook() {
+async function confirmCook() {
   if (!pendingCookRecipe) return;
-  let deductedCount = 0;
+  const deductions = [];
 
   cookSelections.forEach((sel) => {
     if (!sel.checked) return;
-    const idx = inventory.findIndex((i) => i.id === sel.itemId);
-    if (idx === -1) return;
-
-    const currentQty = Math.max(0, roundQty(Number(inventory[idx].qty)));
-    const amount = roundQty(Math.min(currentQty, Math.max(0, Number(sel.deductQty) || 0)));
-    if (amount <= 0) return;
-
-    const nextQty = roundQty(currentQty - amount);
-    if (nextQty <= 0) inventory.splice(idx, 1);
-    else inventory[idx].qty = nextQty;
-    deductedCount++;
+    const amount = roundQty(Math.min(sel.maxQty, Math.max(0, Number(sel.deductQty) || 0)));
+    if (amount > 0) deductions.push({ id: sel.itemId, amount });
   });
 
-  if (deductedCount === 0) {
+  if (deductions.length === 0) {
     showToast("請至少揀一樣份量大於 0 嘅食材");
     return;
   }
 
-  saveJson(STORAGE_KEY, inventory);
   const cookedName = pendingCookRecipe.recipe.name;
-  closeCookModal();
-  renderFridge();
-  renderRecommendations();
-  if (lastAiResponse) renderAiResponse(lastAiResponse);
-  showToast(`已煮好「${cookedName}」，已扣減 ${deductedCount} 樣食材！`);
+  cookModalConfirm.disabled = true;
+  try {
+    let deductedCount = 0;
+    if (isCloudEnabled()) {
+      const data = await apiRequest("/api/cook", {
+        method: "POST",
+        body: { deductions }
+      });
+      deductedCount = Number(data.deductedCount) || deductions.length;
+      applyCloudState(data.state);
+    } else {
+      deductions.forEach(({ id, amount }) => {
+        const idx = inventory.findIndex((i) => i.id === id);
+        if (idx === -1) return;
+        const currentQty = Math.max(0, roundQty(Number(inventory[idx].qty)));
+        const nextQty = roundQty(currentQty - Math.min(currentQty, amount));
+        if (nextQty <= 0) inventory.splice(idx, 1);
+        else inventory[idx].qty = nextQty;
+        deductedCount++;
+      });
+      saveJson(STORAGE_KEY, inventory);
+      renderFridge();
+      renderRecommendations();
+      if (lastAiResponse) renderAiResponse(lastAiResponse);
+    }
+    closeCookModal();
+    showToast(`已煮好「${cookedName}」，已扣減 ${deductedCount} 樣食材！`);
+  } catch (err) {
+    showToast((err && err.message) || "扣庫存失敗，請稍後再試");
+  } finally {
+    updateCookModalSummary();
+  }
 }
 
 function showToast(msg) {
@@ -2273,7 +2611,12 @@ function showToast(msg) {
   showToast._timer = setTimeout(() => toastEl.classList.add("hidden"), 2500);
 }
 
-// 首次載入
+// 首次載入：先畫本機快取，再背景同步雲端家庭雪櫃
 renderPresetOptions();
 updateAiConfigStatus();
 renderFridge();
+if (isCloudEnabled()) {
+  syncFromCloud({ silent: true, offerImportIfEmpty: true });
+} else {
+  setSyncStatus("本機模式（未連接家庭雲端）");
+}
