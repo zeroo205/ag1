@@ -1,10 +1,8 @@
-name: Deploy to GitHub Pages
+name: Deploy static content to Pages
 
 on:
   push:
-    # 如果你嘅預設分支係 master，請改為 ["master"]
     branches: ["main"]
-  # 方便你之後隨時喺 Actions 分頁手動重新部署
   workflow_dispatch:
 
 permissions:
@@ -12,50 +10,34 @@ permissions:
   pages: write
   id-token: write
 
-# 同一時間只跑一個部署，避免撞車
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: "."
+
   deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    needs: build
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Update CSS and JS version with commit SHA
-        run: |
-          SHORT_SHA="${GITHUB_SHA::7}"
-          python3 - "$SHORT_SHA" <<'PY'
-          import pathlib
-          import re
-          import sys
-
-          sha = sys.argv[1]
-          path = pathlib.Path("index.html")
-          html = path.read_text(encoding="utf-8")
-
-          # 只替換本地 .css / .js 嘅 href 或 src（自動跳過 http://、https://、// 外部連結）
-          pattern = re.compile(
-              r"""((?:href|src)\s*=\s*["'])(?!https?:|//)([^"'?#]+\.(?:css|js))(?:\?[^"'#]*)?(["'])""",
-              re.IGNORECASE,
-          )
-          updated, count = pattern.subn(rf"\1\2?v={sha}\3", html)
-          path.write_text(updated, encoding="utf-8")
-          print(f"Updated {count} local CSS/JS reference(s) to ?v={sha}")
-          PY
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: "."
+      - name: Wait for artifact listing
+        run: sleep 20
 
       - name: Deploy to GitHub Pages
         id: deployment
