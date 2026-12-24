@@ -728,6 +728,7 @@ function applyCloudState(state) {
   }
   refreshOpenRecipeDetailModal();
   refreshOpenQuickQtyModal();
+  updateHouseholdBadge(state);
 }
 
 async function apiRequest(path, { method = "GET", body = undefined, timeoutMs = 20000 } = {}) {
@@ -4528,6 +4529,83 @@ if (aiInvClearBtn) {
 }
 if (aiInvParseBtn) aiInvParseBtn.addEventListener("click", parseAiInventoryInput);
 if (aiInvApplyBtn) aiInvApplyBtn.addEventListener("click", applyAiInventoryDrafts);
+
+// =========================================================
+// 顯示目前登入嘅家庭名稱（防入錯家庭）
+// =========================================================
+const HOUSEHOLD_CACHE_KEY = "fridge_household_info";
+const householdBadgeEl = document.getElementById("household-badge");
+const householdSettingsHintEl = document.getElementById("household-settings-hint");
+
+function getHouseholdColorIndex(id) {
+  const key = String(id || "").trim().toLowerCase();
+  if (!key || key === "home") return 0;
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return (hash % 5) + 1;
+}
+
+function renderHouseholdInfo(info) {
+  const id = info && info.id ? String(info.id).trim() : "";
+  const label = info && info.label ? String(info.label).trim() : id;
+  const hasInfo = Boolean(aiConfig.workerUrl && id);
+
+  if (householdBadgeEl) {
+    if (!hasInfo) {
+      householdBadgeEl.textContent = "";
+      householdBadgeEl.className = "household-badge hidden";
+    } else {
+      const colorIdx = getHouseholdColorIndex(id);
+      householdBadgeEl.textContent = `🏠 ${label}`;
+      householdBadgeEl.className = `household-badge hh-tone-${colorIdx}`;
+      householdBadgeEl.title = label === id ? `目前家庭：${id}` : `目前家庭：${label}（代號：${id}）`;
+    }
+  }
+
+  if (householdSettingsHintEl) {
+    if (!hasInfo) {
+      householdSettingsHintEl.textContent = "";
+      householdSettingsHintEl.classList.add("hidden");
+    } else {
+      const suffix = label && label !== id ? `（代號：${id}）` : "";
+      householdSettingsHintEl.textContent = `✅ 目前對應家庭：🏠 ${label}${suffix}`;
+      householdSettingsHintEl.classList.remove("hidden");
+    }
+  }
+}
+
+function updateHouseholdBadge(state) {
+  if (!state || !state.householdId) return;
+  const id = String(state.householdId).trim();
+  const label = String(state.householdLabel || id).trim() || id;
+  const info = { id, label };
+  try {
+    localStorage.setItem(HOUSEHOLD_CACHE_KEY, JSON.stringify(info));
+  } catch (err) {}
+  renderHouseholdInfo(info);
+}
+
+function clearHouseholdBadge() {
+  try {
+    localStorage.removeItem(HOUSEHOLD_CACHE_KEY);
+  } catch (err) {}
+  renderHouseholdInfo(null);
+}
+
+(function restoreCachedHousehold() {
+  if (!aiConfig.workerUrl) {
+    clearHouseholdBadge();
+    return;
+  }
+  try {
+    const cached = JSON.parse(localStorage.getItem(HOUSEHOLD_CACHE_KEY) || "null");
+    renderHouseholdInfo(cached);
+  } catch (err) {
+    renderHouseholdInfo(null);
+  }
+})();
 
 // 首次載入：先畫本機快取，再背景同步雲端家庭雪櫃
 renderPresetOptions();
