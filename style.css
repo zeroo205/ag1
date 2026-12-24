@@ -2011,4 +2011,38 @@ body.modal-open {
   margin-right: auto;
 }
 
+/* AI 建議結果頂部工具列（清除建議） */
+.ai-result-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ai-result-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #776c60;
+}
+
+.ai-clear-result-btn {
+  border: 1px solid #d7cfc2;
+  background: #f7f3eb;
+  color: #5d5349;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+
+.ai-clear-result-btn:active {
+  transform: scale(0.95);
+  background: #e9e1d3;
+}
+
 
