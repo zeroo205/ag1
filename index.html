@@ -15,7 +15,7 @@
 
     <!-- 雪櫃外上面：室溫儲物櫃 -->
     <section class="pantry-box" aria-label="室溫儲物櫃">
-      <div class="pantry-label">🧺 室溫：麵包／意粉／乾糧</div>
+      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
       <div class="shelf-items" id="shelf-pantry"></div>
     </section>
 
@@ -28,7 +28,7 @@
           <div class="shelf-items" id="shelf-season"></div>
         </div>
 
-        <!-- 蛋奶／豆腐／冷藏肉 -->
+        <!-- 蛋奶／豆腐／生鮮食品 -->
         <div class="shelf shelf-dairy">
           <div class="shelf-label">蛋奶／豆腐／生鮮食品</div>
           <div class="shelf-items" id="shelf-dairy"></div>
@@ -71,6 +71,42 @@
       <span><i class="dot dot-expired"></i> 已過期</span>
     </div>
   </main>
+
+  <!-- 長按快速加減庫存彈窗 -->
+  <div id="quick-qty-modal" class="modal modal-layer-2 hidden" role="dialog" aria-modal="true" aria-labelledby="quick-qty-title">
+    <div class="modal-backdrop" id="quick-qty-backdrop"></div>
+    <div class="modal-box quick-qty-box">
+      <div class="modal-header-sticky">
+        <div class="quick-qty-head">
+          <div class="quick-qty-icon" id="quick-qty-icon"></div>
+          <div class="quick-qty-head-text">
+            <h3 id="quick-qty-title">快速加減</h3>
+            <p class="quick-qty-meta" id="quick-qty-meta"></p>
+          </div>
+        </div>
+        <button type="button" class="icon-close-btn" id="quick-qty-close" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="qq-stepper-row">
+        <div class="qq-stepper">
+          <button type="button" class="qq-step-btn qq-step-btn-lg" id="quick-qty-minus" aria-label="減少數量">−</button>
+          <input type="number" id="quick-qty-input" class="qq-qty-input" min="0" step="any" inputmode="decimal" value="1" />
+          <button type="button" class="qq-step-btn qq-step-btn-lg" id="quick-qty-plus" aria-label="增加數量">+</button>
+        </div>
+        <span class="qq-unit" id="quick-qty-unit">份</span>
+      </div>
+
+      <div class="qq-delta-preview" id="quick-qty-preview">目前數量</div>
+
+      <div class="qq-chips" id="quick-qty-chips"></div>
+
+      <div class="modal-actions quick-qty-actions">
+        <button type="button" class="btn btn-secondary btn-sm qq-edit-btn" id="quick-qty-edit-btn">編輯詳情</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="quick-qty-cancel">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="quick-qty-save">儲存</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 菜式推介彈窗 -->
   <div id="recommend-modal" class="modal modal-layer-1 hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
@@ -228,20 +264,24 @@
             <select id="item-category">
               <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
               <option value="調味/飲料">調味／飲料</option>
-              <option value="蛋奶/豆腐/冷藏肉">蛋奶／豆腐／冷藏肉</option>
+              <option value="蛋奶/豆腐/生鮮食品">蛋奶／豆腐／生鮮食品</option>
               <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
               <option value="蔬果/菌藥">蔬果/菌藥</option>
             </select>
           </div>
           <div class="form-row">
             <label for="item-qty">數量</label>
-            <input type="number" id="item-qty" min="0.01" step="any" inputmode="decimal" value="1" required />
+            <div class="item-qty-stepper">
+              <button type="button" class="qq-step-btn" id="item-qty-minus" aria-label="減少數量">−</button>
+              <input type="number" id="item-qty" min="0.01" step="any" inputmode="decimal" value="1" required />
+              <button type="button" class="qq-step-btn" id="item-qty-plus" aria-label="增加數量">+</button>
+            </div>
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="form-row">
-            <label for="item-unit">單位</label>
+            <label for="item-unit">單位（可打字或揀 Preset）</label>
             <div class="unit-combo">
               <input type="text" id="item-unit" value="份" placeholder="自定單位" />
               <div class="unit-select-wrap">
