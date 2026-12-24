@@ -4,12 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=30" />
+  <link rel="stylesheet" href="style.css?v=31" />
 </head>
 <body>
   <main class="container">
     <div class="cloud-sync-bar" id="cloud-sync-bar">
-      <span id="sync-status-line" class="sync-status-text">本機模式（未連接家庭雲端）</span>
+      <div class="sync-status-wrap">
+        <span id="household-badge" class="household-badge hidden"></span>
+        <span id="sync-status-line" class="sync-status-text">本機模式（未連接家庭雲端）</span>
+      </div>
       <div class="sync-bar-actions">
         <button type="button" class="sync-refresh-btn" id="sync-now-btn">🔄 同步</button>
         <button type="button" class="sync-refresh-btn ai-inv-trigger-btn" id="open-ai-inv-btn">🤖 AI 增減</button>
@@ -121,9 +124,9 @@
       </div>
 
       <!-- AI 智慧度菜區（經 Cloudflare Worker 代理） -->
-      <section class="ai-panel" aria-label="AI 幫我度煮乜好">
+      <section class="ai-panel" aria-label="AI 提議煮乜好">
         <div class="ai-header">
-          <h3>🤖 AI 幫我度煮乜好</h3>
+          <h3>🤖 AI 提議煮乜好</h3>
           <button type="button" class="btn-manage btn-ai-gear" id="ai-settings-btn">⚙️ 設定</button>
         </div>
         <p id="ai-config-status" class="ai-status-line"></p>
@@ -137,12 +140,12 @@
 
         <input type="text" id="ai-note-input" class="ai-note-input" maxlength="100" placeholder="想搵咩菜式、食材或忌口？" />
 
-        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問 AI 煮乜好</button>
+        <button type="button" class="btn btn-ai-ask" id="ai-ask-btn">✨ 問 AI</button>
         <div id="ai-result-area" class="ai-result-area hidden"></div>
       </section>
 
       <div class="section-header">
-        <h3>我嘅食譜</h3>
+        <h3>我的食譜</h3>
       </div>
       <div id="recipe-list" class="recipe-list"></div>
     </div>
@@ -178,15 +181,15 @@
         <h2 id="ai-settings-title">⚙️ AI 代理設定</h2>
         <button type="button" class="icon-close-btn" id="ai-settings-close" aria-label="關閉">✕</button>
       </div>
-      <p class="modal-desc">呢啲設定<strong>只會存喺呢部手機瀏覽器</strong>，唔會上傳去 GitHub。真正嘅 OpenRouter API Key 係鎖喺你嘅 Cloudflare Worker 入面。</p>
       <form id="ai-settings-form" class="item-form">
         <div class="form-row">
           <label for="ai-worker-url">Cloudflare Worker 網址</label>
           <input type="url" id="ai-worker-url" placeholder="https://tonight-meal-ai.xxx.workers.dev" required />
         </div>
         <div class="form-row">
-          <label for="ai-passcode">通關密碼（如 Worker 有設 APP_PASSCODE）</label>
+          <label for="ai-passcode">通關密碼</label>
           <input type="password" id="ai-passcode" placeholder="冇設可留空" autocomplete="off" />
+          <p id="household-settings-hint" class="household-settings-hint hidden"></p>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-danger" id="ai-clear-btn">清除設定</button>
@@ -464,6 +467,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>
