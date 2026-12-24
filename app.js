@@ -8,27 +8,27 @@ const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
 
 const CAT_ORDER = [
   { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
-  { key: "調味/澱粉/飲料", label: "調味／澱粉／飲料" },
-  { key: "蛋奶/豆腐", label: "蛋奶／豆腐" },
+  { key: "調味/飲料", label: "調味／飲料" },
+  { key: "蛋奶/豆腐/冷藏肉", label: "蛋奶／豆腐／冷藏肉" },
   { key: "冷凍區", label: "冷凍：肉類／米飯／雪糕" },
   { key: "蔬果/菌藥", label: "蔬果/菌藥" }
 ];
 
 const DEFAULT_PRESETS = [
-  { name: "豉油", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
-  { name: "蠔油", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
-  { name: "綠茶", cat: "調味/澱粉/飲料", unit: "支", emoji: "" },
-  { name: "檸檬茶", cat: "調味/澱粉/飲料", unit: "包", emoji: "" },
-  { name: "咖啡", cat: "調味/澱粉/飲料", unit: "罐", emoji: "" },
-  { name: "果汁", cat: "調味/澱粉/飲料", unit: "盒", emoji: "" },
-  { name: "汽水", cat: "調味/澱粉/飲料", unit: "罐", emoji: "" },
-  { name: "奶茶", cat: "調味/澱粉/飲料", unit: "杯", emoji: "" },
-  { name: "白飯", cat: "調味/澱粉/飲料", unit: "碗", emoji: "" },
-  { name: "雞蛋", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
-  { name: "牛奶", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
-  { name: "豆腐", cat: "蛋奶/豆腐", unit: "盒", emoji: "" },
-  { name: "芝士", cat: "蛋奶/豆腐", unit: "包", emoji: "" },
-  { name: "乳酪", cat: "蛋奶/豆腐", unit: "杯", emoji: "" },
+  { name: "豉油", cat: "調味/飲料", unit: "支", emoji: "" },
+  { name: "蠔油", cat: "調味/飲料", unit: "支", emoji: "" },
+  { name: "綠茶", cat: "調味/飲料", unit: "支", emoji: "" },
+  { name: "檸檬茶", cat: "調味/飲料", unit: "包", emoji: "" },
+  { name: "咖啡", cat: "調味/飲料", unit: "罐", emoji: "" },
+  { name: "果汁", cat: "調味/飲料", unit: "盒", emoji: "" },
+  { name: "汽水", cat: "調味/飲料", unit: "罐", emoji: "" },
+  { name: "奶茶", cat: "調味/飲料", unit: "杯", emoji: "" },
+  { name: "白飯", cat: "調味/飲料", unit: "碗", emoji: "" },
+  { name: "雞蛋", cat: "蛋奶/豆腐/冷藏肉", unit: "盒", emoji: "" },
+  { name: "牛奶", cat: "蛋奶/豆腐/冷藏肉", unit: "盒", emoji: "" },
+  { name: "豆腐", cat: "蛋奶/豆腐/冷藏肉", unit: "盒", emoji: "" },
+  { name: "芝士", cat: "蛋奶/豆腐/冷藏肉", unit: "包", emoji: "" },
+  { name: "乳酪", cat: "蛋奶/豆腐/冷藏肉", unit: "杯", emoji: "" },
   { name: "豬肉", cat: "冷凍區", unit: "份", emoji: "" },
   { name: "雞肉", cat: "冷凍區", unit: "份", emoji: "" },
   { name: "牛肉", cat: "冷凍區", unit: "份", emoji: "" },
@@ -150,6 +150,7 @@ const EMOJI_MAP = [
   { keys: ["芝士", "忌廉芝士"], emoji: "🧀" },
   { keys: ["奶", "牛奶", "乳酪"], emoji: "🥛" },
   { keys: ["牛油", "豆腐", "豆漿"], emoji: "🧈" },
+  { keys: ["火腿", "煙肉", "培根"], emoji: "🥓" },
   { keys: ["雞", "雞肉", "雞翼"], emoji: "🍗" },
   { keys: ["豬", "豬肉", "肉碎", "排骨", "牛", "牛肉"], emoji: "🥩" },
   { keys: ["魚", "三文魚", "蝦", "海鮮"], emoji: "🐟" },
@@ -175,7 +176,7 @@ const EMOJI_MAP = [
 
 const FREEZER_KEYS = ["雪糕", "冰淇淋", "雪條", "冰棒", "冷凍", "急凍"];
 const DRINK_KEYS = ["果汁", "橙汁", "蘋果汁", "葡萄汁", "檸檬茶", "奶茶", "綠茶", "紅茶", "烏龍", "茶", "可樂", "汽水", "梳打", "氣泡水", "咖啡", "飲料", "飲品", "啤酒", "礦泉水", "蒸餾水", "飲用水", "枝裝水"];
-const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油"];
+const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油", "火腿", "煙肉", "培根", "冷肉", "冷藏肉", "凍熟肉", "火雞片", "沙樂美", "莎樂美"];
 const FRESH_KEYS = ["菜", "番茄", "蕃茄", "西蘭花", "蘿蔔", "洋蔥", "蒜", "蔥", "粟米", "菇", "菌", "木耳", "藥材", "紅棗", "枸杞", "黨參", "北芪", "蓮子", "百合", "薑", "辣椒", "椒", "蘋果", "橙", "檸檬", "蕉", "果", "梨", "提子", "士多啤梨"];
 const PANTRY_KEYS = ["麵包", "方包", "多士", "牛角包", "餐包", "貝果", "意粉", "意大利粉", "通粉", "螺絲粉", "即食麵", "公仔麵", "烏冬", "麵", "米粉", "粉絲", "白米", "糙米", "麥片", "燕麥", "餅乾", "曲奇", "乾糧", "罐頭"];
 const MEAT_KEYS = ["豬", "牛", "雞", "鴨", "魚", "蝦", "蟹", "肉", "排骨", "丸", "腸"];
@@ -417,31 +418,41 @@ function sortMatchCandidates(arr) {
   });
 }
 
+// 兼容舊版分類名稱（例如雲端已有「調味/澱粉/飲料」或「蛋奶/豆腐」紀錄）
+function normalizeCategoryKey(cat) {
+  if (cat === "調味/飲料" || cat === "調味/澱粉/飲料" || cat === "調味/澱粉") return "調味/飲料";
+  if (cat === "蛋奶/豆腐/冷藏肉" || cat === "蛋奶/豆腐" || cat === "蛋奶/豆腐/冷肉" || cat === "蛋奶/豆腐/熟肉") return "蛋奶/豆腐/冷藏肉";
+  if (cat === "冷凍區" || cat === "冷凍肉類") return "冷凍區";
+  if (cat === "蔬果/菌藥" || cat === "蔬果菇藥辣") return "蔬果/菌藥";
+  if (cat === "室溫乾糧") return "室溫乾糧";
+  return cat;
+}
+
 function detectCategoryByName(name) {
   if (FREEZER_KEYS.some((k) => name.includes(k))) return "冷凍區";
-  if (DRINK_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
-  if (DAIRY_KEYS.some((k) => name.includes(k))) return "蛋奶/豆腐";
+  if (DRINK_KEYS.some((k) => name.includes(k))) return "調味/飲料";
+  if (DAIRY_KEYS.some((k) => name.includes(k))) return "蛋奶/豆腐/冷藏肉";
   if (FRESH_KEYS.some((k) => name.includes(k))) return "蔬果/菌藥";
   if (PANTRY_KEYS.some((k) => name.includes(k)) || name === "米") return "室溫乾糧";
   if (MEAT_KEYS.some((k) => name.includes(k))) return "冷凍區";
-  if (SEASON_KEYS.some((k) => name.includes(k))) return "調味/澱粉/飲料";
+  if (SEASON_KEYS.some((k) => name.includes(k))) return "調味/飲料";
   return null;
 }
 
 function getShelfKey(item) {
-  const cat = item.category;
-  if (cat === "調味/澱粉/飲料" || cat === "調味/澱粉") return "season";
-  if (cat === "蛋奶/豆腐") return "dairy";
-  if (cat === "冷凍區" || cat === "冷凍肉類") return "freezer";
-  if (cat === "蔬果/菌藥" || cat === "蔬果菇藥辣") return "fresh";
+  const cat = normalizeCategoryKey(item.category);
+  if (cat === "調味/飲料") return "season";
+  if (cat === "蛋奶/豆腐/冷藏肉") return "dairy";
+  if (cat === "冷凍區") return "freezer";
+  if (cat === "蔬果/菌藥") return "fresh";
   if (cat === "室溫乾糧") return "pantry";
 
   const detected = detectCategoryByName(item.name || "");
   if (detected === "冷凍區") return "freezer";
-  if (detected === "蛋奶/豆腐") return "dairy";
+  if (detected === "蛋奶/豆腐/冷藏肉") return "dairy";
   if (detected === "蔬果/菌藥") return "fresh";
   if (detected === "室溫乾糧") return "pantry";
-  if (detected === "調味/澱粉/飲料") return "season";
+  if (detected === "調味/飲料") return "season";
 
   if (cat === "蔬菜") return "fresh";
   if (cat === "肉類/蛋白質") return "freezer";
@@ -449,11 +460,11 @@ function getShelfKey(item) {
 }
 
 function shelfKeyToCategory(shelfKey) {
-  if (shelfKey === "dairy") return "蛋奶/豆腐";
+  if (shelfKey === "dairy") return "蛋奶/豆腐/冷藏肉";
   if (shelfKey === "freezer") return "冷凍區";
   if (shelfKey === "fresh") return "蔬果/菌藥";
   if (shelfKey === "pantry") return "室溫乾糧";
-  return "調味/澱粉/飲料";
+  return "調味/飲料";
 }
 
 function shelfKeyToLabel(shelfKey) {
@@ -1178,7 +1189,7 @@ presetSelect.addEventListener("change", () => {
   const preset = presets[Number(val)];
   if (!preset) return;
   itemNameInput.value = preset.name;
-  itemCategoryInput.value = preset.cat;
+  itemCategoryInput.value = normalizeCategoryKey(preset.cat);
   itemUnitInput.value = preset.unit || "份";
   syncUnitSelect(itemUnitInput, itemUnitPreset);
   categoryTouched = true;
@@ -1959,7 +1970,7 @@ function renderAiResponse(data) {
             ? `${m.label}（已過期 ${Math.abs(m.expiredDays)} 日）`
             : m.label
         )).join("、")
-        : "齊料！";
+        : "-";
 
       const haveLine = document.createElement("div");
       haveLine.className = "ing-group ing-have";
@@ -1972,7 +1983,7 @@ function renderAiResponse(data) {
       const missLine = document.createElement("div");
       missLine.className = "ing-group ing-miss";
       const missStrong = document.createElement("strong");
-      missStrong.textContent = "仲欠：";
+      missStrong.textContent = "缺少：";
       missLine.appendChild(missStrong);
       missLine.appendChild(document.createTextNode(missText));
       card.appendChild(missLine);
@@ -2590,7 +2601,7 @@ function renderPresetOptions() {
   CAT_ORDER.forEach((group) => {
     const matches = [];
     presets.forEach((p, idx) => {
-      if (p.cat === group.key) matches.push({ p, idx });
+      if (normalizeCategoryKey(p.cat) === group.key) matches.push({ p, idx });
     });
     if (matches.length === 0) return;
 
@@ -2640,6 +2651,7 @@ function renderPresetManagerList() {
   }
 
   presets.forEach((p, idx) => {
+    const normalizedCat = normalizeCategoryKey(p.cat);
     const row = document.createElement("div");
     row.className = "preset-item-row";
 
@@ -2650,7 +2662,7 @@ function renderPresetManagerList() {
     iconWrap.className = "preset-item-icon";
     const iconObj = p.emoji
       ? { type: "emoji", value: p.emoji }
-      : resolveIcon({ name: p.name, category: p.cat });
+      : resolveIcon({ name: p.name, category: normalizedCat });
     iconWrap.appendChild(createIconNode(iconObj, "mini-icon-img", ""));
     info.appendChild(iconWrap);
 
@@ -2661,7 +2673,7 @@ function renderPresetManagerList() {
     nameEl.textContent = p.name;
     const metaEl = document.createElement("div");
     metaEl.className = "preset-item-meta";
-    metaEl.textContent = `${p.cat}・${p.unit || "份"}`;
+    metaEl.textContent = `${normalizedCat}・${p.unit || "份"}`;
     textWrap.appendChild(nameEl);
     textWrap.appendChild(metaEl);
     info.appendChild(textWrap);
@@ -2677,7 +2689,7 @@ function renderPresetManagerList() {
       presetEditIndexInput.value = String(idx);
       presetNameInput.value = p.name;
       presetEmojiInput.value = p.emoji || "";
-      presetCatInput.value = p.cat;
+      presetCatInput.value = normalizedCat;
       presetUnitInput.value = p.unit || "份";
       syncUnitSelect(presetUnitInput, presetUnitPreset);
       presetSaveBtn.textContent = "儲存修改";
@@ -3048,7 +3060,7 @@ function renderRecommendations() {
       : "未有相符庫存";
     const missText = missing.length
       ? missing.map((m) => m.name).join("、")
-      : "齊料！";
+      : "-";
 
     const haveLine = document.createElement("div");
     haveLine.className = "ing-group ing-have";
@@ -3061,7 +3073,7 @@ function renderRecommendations() {
     const missLine = document.createElement("div");
     missLine.className = "ing-group ing-miss";
     const missStrong = document.createElement("strong");
-    missStrong.textContent = "仲欠：";
+    missStrong.textContent = "缺少：";
     missLine.appendChild(missStrong);
     missLine.appendChild(document.createTextNode(missText));
     card.appendChild(missLine);
