@@ -71,6 +71,15 @@ body.modal-open {
   border: 1px solid #d5e3ec;
 }
 
+.sync-status-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
 .sync-status-text {
   font-size: 0.76rem;
   font-weight: 600;
@@ -81,8 +90,50 @@ body.modal-open {
   white-space: nowrap;
 }
 
+/* 相容舊結構（若狀態文字仍放喺按鈕外） */
+.sync-status-wrap > .sync-status-text {
+  width: 100%;
+  flex: none;
+}
+
 .sync-status-text.ok { color: #15803d; }
 .sync-status-text.err { color: #b91c1c; }
+
+.household-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.household-badge.hh-tone-0 { background: #e6f4ec; border-color: #b4dbc5; color: #1d5f3e; }
+.household-badge.hh-tone-1 { background: #e7f0fb; border-color: #b7d0ee; color: #1f4f85; }
+.household-badge.hh-tone-2 { background: #fdf1e2; border-color: #ebd0ad; color: #875013; }
+.household-badge.hh-tone-3 { background: #f2ecfa; border-color: #d3c2ea; color: #563280; }
+.household-badge.hh-tone-4 { background: #fceaea; border-color: #e8c1c1; color: #8d3030; }
+.household-badge.hh-tone-5 { background: #e4f4f4; border-color: #aed6d6; color: #1d5f63; }
+
+.household-settings-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d5f3e;
+}
+
+.sync-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 
 .sync-refresh-btn {
   flex-shrink: 0;
@@ -94,12 +145,52 @@ body.modal-open {
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .sync-refresh-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* 合併後嘅同步狀態按鈕：對齊 .household-badge 字大細、粗幼、行高同內距 */
+.sync-refresh-btn.sync-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 150px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sync-refresh-btn.sync-pill-btn .sync-status-text {
+  flex: 0 1 auto;
+  width: auto;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.sync-refresh-btn.sync-pill-btn.is-ok {
+  border-color: #a7d7b8;
+  background: #effaf3;
+  color: #1f6b3b;
+}
+
+.sync-refresh-btn.sync-pill-btn.is-err {
+  border-color: #f0b4b4;
+  background: #fff2f2;
+  color: #b42318;
+}
+
+.sync-refresh-btn.ai-inv-trigger-btn {
+  background: #eaf5ef;
+  border-color: #9ecbb3;
+  color: #216143;
 }
 
 /* 室溫儲物櫃 */
@@ -397,10 +488,25 @@ body.modal-open {
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.food-sprite * {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .food-sprite:active {
   transform: scale(0.97);
+}
+
+.food-sprite.is-pressing {
+  transform: scale(0.93);
+  box-shadow: 0 0 0 3px rgba(74, 144, 118, 0.35);
 }
 
 .food-sprite.fresh {
@@ -433,6 +539,8 @@ body.modal-open {
   border-radius: 9px;
   object-fit: cover;
   display: block;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 .food-name {
@@ -1735,10 +1843,6 @@ body.modal-open {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
-.expiry-picker-panel.hidden {
-  display: none;
-}
-
 .expiry-custom-row {
   display: flex;
   align-items: center;
@@ -1757,30 +1861,6 @@ body.modal-open {
 .expiry-custom-row input[type="date"] {
   flex: 1;
   min-width: 0;
-}
-
-/* 長按防誤觸與按壓回饋 */
-.food-sprite {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
-}
-
-.food-sprite * {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.food-custom-img {
-  -webkit-user-drag: none;
-  pointer-events: none;
-}
-
-.food-sprite.is-pressing {
-  transform: scale(0.93);
-  box-shadow: 0 0 0 3px rgba(74, 144, 118, 0.35);
 }
 
 /* 隱藏數字輸入框預設上下箭咀 */
@@ -2044,40 +2124,6 @@ body.modal-open {
   transform: scale(0.95);
   background: #e9e1d3;
 }
-/* 主頁同步列：右側並排「同步」＋「AI 增減」 */
-.cloud-sync-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.sync-status-text {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sync-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.sync-refresh-btn {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.ai-inv-trigger-btn {
-  background: #eaf5ef !important;
-  border-color: #9ecbb3 !important;
-  color: #216143 !important;
-  font-weight: 700;
-}
 
 /* AI 增減庫存彈窗 */
 .ai-inv-textarea {
@@ -2302,82 +2348,3 @@ body.modal-open {
   padding-top: 10px;
   border-top: 1px solid #ebe4d8;
 }
-
-/* 家庭名稱標籤（主頁同步列＋設定提示） */
-.sync-status-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
-
-.sync-status-wrap .sync-status-text {
-  width: 100%;
-  flex: none;
-}
-
-.household-badge {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.25;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-}
-
-.household-badge.hidden {
-  display: none;
-}
-
-.household-badge.hh-tone-0 { background: #e6f4ec; border-color: #b4dbc5; color: #1d5f3e; }
-.household-badge.hh-tone-1 { background: #e7f0fb; border-color: #b7d0ee; color: #1f4f85; }
-.household-badge.hh-tone-2 { background: #fdf1e2; border-color: #ebd0ad; color: #875013; }
-.household-badge.hh-tone-3 { background: #f2ecfa; border-color: #d3c2ea; color: #563280; }
-.household-badge.hh-tone-4 { background: #fceaea; border-color: #e8c1c1; color: #8d3030; }
-.household-badge.hh-tone-5 { background: #e4f4f4; border-color: #aed6d6; color: #1d5f63; }
-
-.household-settings-hint {
-  margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: #1d5f3e;
-}
-
-/* 合併後嘅同步狀態按鈕 */
-.sync-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  max-width: 150px;
-}
-
-.sync-pill-btn .sync-status-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sync-pill-btn.is-ok {
-  border-color: #a7d7b8;
-  background: #effaf3;
-  color: #1f6b3b;
-}
-
-.sync-pill-btn.is-err {
-  border-color: #f0b4b4;
-  background: #fff2f2;
-  color: #b42318;
-}
-
-
-
-
