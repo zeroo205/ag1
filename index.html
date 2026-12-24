@@ -4,16 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=21" />
+  <link rel="stylesheet" href="style.css?v=22" />
 </head>
 <body>
   <main class="container">
-    
     <div class="cloud-sync-bar" id="cloud-sync-bar">
       <span id="sync-status-line" class="sync-status-text">本機模式（未連接家庭雲端）</span>
       <button type="button" class="sync-refresh-btn" id="sync-now-btn">🔄 同步</button>
     </div>
-    
+
     <!-- 雪櫃外上面：室溫儲物櫃 -->
     <section class="pantry-box" aria-label="室溫儲物櫃">
       <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
@@ -112,6 +111,23 @@
     </div>
   </div>
 
+  <!-- 食譜詳細煮法彈窗 -->
+  <div id="recipe-detail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recipe-detail-title">
+    <div class="modal-backdrop" id="recipe-detail-backdrop"></div>
+    <div class="modal-box modal-tall">
+      <div class="modal-header-sticky">
+        <h2 id="recipe-detail-title">📖 食譜詳情</h2>
+        <button type="button" class="icon-close-btn" id="recipe-detail-close" aria-label="關閉">✕</button>
+      </div>
+      <div id="recipe-detail-body" class="recipe-detail-body"></div>
+      <div class="detail-footer-actions">
+        <button type="button" class="btn btn-primary btn-sm recipe-cook-btn" id="recipe-detail-cook-btn">就煮呢味（扣庫存）</button>
+        <button type="button" class="btn btn-secondary btn-sm btn-save-recipe" id="recipe-detail-save-btn">☆ 加入食譜</button>
+        <button type="button" class="btn btn-danger btn-sm btn-remove-recipe hidden" id="recipe-detail-remove-btn">移除</button>
+      </div>
+    </div>
+  </div>
+
   <!-- AI 代理設定彈窗（網址與密碼只存本機 localStorage） -->
   <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
     <div class="modal-backdrop" id="ai-settings-backdrop"></div>
@@ -166,11 +182,22 @@
           <input type="text" id="item-name" placeholder="例如：麵包、意粉、汽水、雪糕、雞蛋" required />
         </div>
 
-        <!-- 自定 / 修改公仔區塊 -->
+        <!-- 自定 / 修改公仔區塊（撳公仔先展開選單） -->
         <div class="form-row">
-          <label>食材公仔（可改 Emoji 或上傳自定圖片）</label>
+          <label>食材公仔（撳公仔揀 Emoji，或上傳自定圖片）</label>
           <div class="icon-editor">
-            <div class="icon-preview" id="icon-preview" aria-label="公仔預覽"></div>
+            <button
+              type="button"
+              class="icon-preview"
+              id="icon-preview-btn"
+              aria-expanded="false"
+              aria-controls="emoji-palette"
+              aria-label="展開或收起公仔選單"
+              title="撳呢度展開／收起公仔選單"
+            >
+              <span id="icon-preview-inner" class="icon-preview-inner"></span>
+              <span class="icon-preview-badge" id="icon-preview-badge" aria-hidden="true">▾</span>
+            </button>
             <div class="icon-controls">
               <input type="text" id="item-emoji-input" maxlength="16" placeholder="輸入/貼上任意 Emoji" />
               <div class="icon-btn-row">
@@ -180,7 +207,7 @@
               </div>
             </div>
           </div>
-          <div class="emoji-palette" id="emoji-palette" aria-label="快選公仔圖示"></div>
+          <div class="emoji-palette hidden" id="emoji-palette" aria-label="快選公仔圖示"></div>
           <label class="remember-row">
             <input type="checkbox" id="remember-icon-chk" />
             <span>記住呢個公仔，下次同名食材自動套用</span>
@@ -206,13 +233,24 @@
 
         <div class="form-grid-2">
           <div class="form-row">
-            <label for="item-unit">單位</label>
-            <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 罐" />
+            <label for="item-unit">單位（可輸入或撳 ▾ 揀）</label>
+            <div class="unit-combo">
+              <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 罐" />
+              <div class="unit-combo-picker" aria-hidden="false">
+                <span class="unit-combo-caret" aria-hidden="true">▾</span>
+                <select id="item-unit-preset" class="unit-select-trigger" aria-label="揀常用單位"></select>
+              </div>
+            </div>
           </div>
           <div class="form-row">
             <label for="item-expiry">到期日</label>
             <input type="date" id="item-expiry" required />
           </div>
+        </div>
+
+        <!-- 到期日 Preset 快捷掣 -->
+        <div class="form-row">
+          <div class="expiry-presets" id="expiry-presets" role="group" aria-label="到期日快選"></div>
         </div>
 
         <div class="modal-actions">
@@ -272,7 +310,13 @@
           </div>
           <div class="form-row">
             <label for="preset-unit">預設單位</label>
-            <input type="text" id="preset-unit" value="份" placeholder="盒 / 袋 / 包" />
+            <div class="unit-combo">
+              <input type="text" id="preset-unit" value="份" placeholder="盒 / 袋 / 包" />
+              <div class="unit-combo-picker">
+                <span class="unit-combo-caret" aria-hidden="true">▾</span>
+                <select id="preset-unit-preset" class="unit-select-trigger" aria-label="揀常用預設單位"></select>
+              </div>
+            </div>
           </div>
         </div>
         <div class="modal-actions">
@@ -297,14 +341,14 @@
       <p class="modal-desc" id="cook-modal-desc">確認後會自動從庫存扣除以下現有食材：</p>
       <ul id="cook-deduct-list" class="deduct-list"></ul>
       <div class="modal-actions">
-        <button class="btn btn-secondary" id="cook-modal-cancel">取消</button>
-        <button class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
+        <button type="button" class="btn btn-secondary" id="cook-modal-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="cook-modal-confirm">確認並扣庫存</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
