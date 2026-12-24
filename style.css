@@ -2303,4 +2303,53 @@ body.modal-open {
   border-top: 1px solid #ebe4d8;
 }
 
+/* 家庭名稱標籤（主頁同步列＋設定提示） */
+.sync-status-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sync-status-wrap .sync-status-text {
+  width: 100%;
+  flex: none;
+}
+
+.household-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.household-badge.hidden {
+  display: none;
+}
+
+.household-badge.hh-tone-0 { background: #e6f4ec; border-color: #b4dbc5; color: #1d5f3e; }
+.household-badge.hh-tone-1 { background: #e7f0fb; border-color: #b7d0ee; color: #1f4f85; }
+.household-badge.hh-tone-2 { background: #fdf1e2; border-color: #ebd0ad; color: #875013; }
+.household-badge.hh-tone-3 { background: #f2ecfa; border-color: #d3c2ea; color: #563280; }
+.household-badge.hh-tone-4 { background: #fceaea; border-color: #e8c1c1; color: #8d3030; }
+.household-badge.hh-tone-5 { background: #e4f4f4; border-color: #aed6d6; color: #1d5f63; }
+
+.household-settings-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d5f3e;
+}
+
+
 
