@@ -263,7 +263,7 @@
                 <span id="expiry-trigger-text">📅 選擇到期日</span>
                 <span id="expiry-trigger-badge" class="expiry-trigger-badge" aria-hidden="true">▾</span>
               </button>
-            
+
               <div id="expiry-picker-panel" class="expiry-picker-panel hidden">
                 <div id="expiry-presets" class="expiry-presets">
                   <button type="button" class="expiry-preset-btn" data-days="2">+2 日</button>
@@ -281,6 +281,17 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger hidden" id="delete-item-btn">拎走／刪除</button>
+          <button type="button" class="btn btn-secondary" id="item-modal-cancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="item-submit-btn">放入雪櫃</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- 重複同名食材選擇彈窗 -->
   <div id="dup-modal" class="modal modal-layer-3 hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
