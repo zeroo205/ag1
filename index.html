@@ -4,17 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=34" />
+  <link rel="stylesheet" href="style.css?v=35" />
 </head>
 <body>
   <main class="container">
     <div class="cloud-sync-bar" id="cloud-sync-bar">
       <div class="sync-status-wrap">
         <span id="household-badge" class="household-badge hidden"></span>
-        <span id="sync-status-line" class="sync-status-text">本機模式（未連接家庭雲端）</span>
       </div>
       <div class="sync-bar-actions">
-        <button type="button" class="sync-refresh-btn" id="sync-now-btn">🔄 同步</button>
+        <button type="button" class="sync-refresh-btn sync-pill-btn" id="sync-now-btn" title="點擊重新同步">
+          <span class="sync-icon" aria-hidden="true">🔄</span>
+          <span id="sync-status-line" class="sync-status-text">同步</span>
+        </button>
         <button type="button" class="sync-refresh-btn ai-inv-trigger-btn" id="open-ai-inv-btn">同🤖講</button>
       </div>
     </div>
@@ -466,6 +468,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=34"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>
