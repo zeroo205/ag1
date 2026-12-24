@@ -9,7 +9,7 @@ const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
 const CAT_ORDER = [
   { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
   { key: "調味/飲料", label: "調味／飲料" },
-  { key: "蛋奶/豆腐/冷藏肉", label: "蛋奶／豆腐／冷藏肉" },
+  { key: "蛋奶/豆腐/冷藏肉", label: "蛋奶／豆腐／生鮮食品" },
   { key: "冷凍區", label: "冷凍：肉類／米飯／雪糕" },
   { key: "蔬果/菌藥", label: "蔬果/菌藥" }
 ];
