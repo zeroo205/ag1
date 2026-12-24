@@ -686,12 +686,18 @@ function formatHHMM(date) {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-function setSyncStatus(text, tone) {
+function setSyncStatus(text, tone, tooltip = "") {
   if (!syncStatusLine) return;
   syncStatusLine.textContent = text;
   syncStatusLine.classList.remove("ok", "err");
   if (tone === "ok") syncStatusLine.classList.add("ok");
   if (tone === "err") syncStatusLine.classList.add("err");
+  if (syncNowBtn) {
+    syncNowBtn.classList.remove("is-ok", "is-err");
+    if (tone === "ok") syncNowBtn.classList.add("is-ok");
+    if (tone === "err") syncNowBtn.classList.add("is-err");
+    syncNowBtn.title = tooltip || `${text}（點擊重新同步）`;
+  }
 }
 
 function cacheAllToLocal() {
@@ -718,7 +724,8 @@ function applyCloudState(state) {
   } catch (err) {}
 
   lastSyncTimestamp = Date.now();
-  setSyncStatus(`☁️ 已同步（${formatHHMM(new Date())}）`, "ok");
+  const syncTime = formatHHMM(new Date());
+  setSyncStatus(`已同步 ${syncTime}`, "ok", `上次同步：${syncTime}（點擊重新同步）`);
 
   renderPresetOptions();
   renderFridge();
@@ -773,13 +780,13 @@ async function apiRequest(path, { method = "GET", body = undefined, timeoutMs = 
 
 async function syncFromCloud({ silent = false, offerImportIfEmpty = false } = {}) {
   if (!isCloudEnabled()) {
-    setSyncStatus("本機模式（未連接家庭雲端）");
+    setSyncStatus("未連接", "", "本機模式（未連接家庭雲端）");
     return false;
   }
   if (syncInFlight) return syncInFlight;
 
   if (syncNowBtn) syncNowBtn.disabled = true;
-  if (!silent) setSyncStatus("同步中…");
+  if (!silent) setSyncStatus("同步中…", "", "同步緊最新家庭雪櫃…");
 
   syncInFlight = (async () => {
     try {
@@ -808,7 +815,7 @@ async function syncFromCloud({ silent = false, offerImportIfEmpty = false } = {}
           syncInFlight = null;
           return await importLocalToCloud({ skipConfirm: true });
         }
-        setSyncStatus("本機有舊資料未匯入・請入設定按匯入", "err");
+        setSyncStatus("待匯入資料", "err", "本機有舊資料未匯入・請入設定按匯入");
         return false;
       }
 
@@ -817,7 +824,7 @@ async function syncFromCloud({ silent = false, offerImportIfEmpty = false } = {}
       return true;
     } catch (err) {
       const msg = (err && err.message) || "同步失敗";
-      setSyncStatus(`⚠️ 同步失敗：${msg}`, "err");
+      setSyncStatus("同步失敗", "err", ⚠️ 同步失敗：${msg});
       if (!silent) showToast(msg);
       return false;
     } finally {
@@ -1567,7 +1574,7 @@ aiClearBtn.addEventListener("click", () => {
   aiResultArea.innerHTML = "";
   aiResultArea.classList.add("hidden");
   updateAiConfigStatus();
-  setSyncStatus("請喺「⚙️ 設定」輸入家庭密碼");
+  setSyncStatus("未輸入密碼", "err", "請喺「⚙️ 設定」輸入家庭密碼");
   closeAiSettingsModal();
   showToast("已清除家庭密碼");
 });
@@ -4619,5 +4626,5 @@ renderFridge();
 if (isCloudEnabled()) {
   syncFromCloud({ silent: true, offerImportIfEmpty: true });
 } else {
-  setSyncStatus("本機模式（未連接家庭雲端）");
+  setSyncStatus("未連接", "", "本機模式（未連接家庭雲端）");
 }
