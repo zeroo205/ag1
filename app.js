@@ -5,7 +5,6 @@ const AI_CONFIG_KEY = "tonight_meal_ai_config_v1";
 const SAVED_RECIPES_KEY = "tonight_meal_saved_recipes_v1";
 const CLOUD_SYNCED_KEY = "tonight_meal_cloud_synced_v1";
 const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
-const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
 const FIXED_WORKER_URL = "https://tonight-meal-ai.hateman0205.workers.dev";
 
 const LONG_PRESS_MS = 450;
@@ -2158,7 +2157,7 @@ async function askAiForMeal() {
   } finally {
     clearTimeout(timer);
     aiAskBtn.disabled = false;
-    aiAskBtn.textContent = "✨ 問 AI 煮乜好";
+    aiAskBtn.textContent = "✨ 問 AI";
   }
 }
 
