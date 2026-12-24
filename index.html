@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=25" />
+  <link rel="stylesheet" href="style.css?v=26" />
 </head>
 <body>
   <main class="container">
@@ -15,7 +15,7 @@
 
     <!-- 雪櫃外上面：室溫儲物櫃 -->
     <section class="pantry-box" aria-label="室溫儲物櫃">
-      <div class="pantry-label">🧺 室溫儲物櫃（麵包／意粉／乾糧）</div>
+      <div class="pantry-label">🧺 室溫：麵包／意粉／乾糧</div>
       <div class="shelf-items" id="shelf-pantry"></div>
     </section>
 
@@ -30,7 +30,7 @@
 
         <!-- 蛋奶／豆腐／冷藏肉 -->
         <div class="shelf shelf-dairy">
-          <div class="shelf-label">蛋奶／豆腐／冷藏肉</div>
+          <div class="shelf-label">蛋奶／豆腐／生鮮食品</div>
           <div class="shelf-items" id="shelf-dairy"></div>
         </div>
 
@@ -241,7 +241,7 @@
 
         <div class="form-grid-2">
           <div class="form-row">
-            <label for="item-unit">單位（可打字或揀 Preset）</label>
+            <label for="item-unit">單位</label>
             <div class="unit-combo">
               <input type="text" id="item-unit" value="份" placeholder="自定單位" />
               <div class="unit-select-wrap">
@@ -334,7 +334,7 @@
             <select id="preset-cat">
               <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
               <option value="調味/飲料">調味／飲料</option>
-              <option value="蛋奶/豆腐/冷藏肉">蛋奶／豆腐／冷藏肉</option>
+              <option value="蛋奶/豆腐/生鮮食品">蛋奶／豆腐／生鮮食品</option>
               <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
               <option value="蔬果/菌藥">蔬果/菌藥</option>
             </select>
@@ -380,6 +380,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>
