@@ -2351,5 +2351,33 @@ body.modal-open {
   color: #1d5f3e;
 }
 
+/* 合併後嘅同步狀態按鈕 */
+.sync-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  max-width: 150px;
+}
+
+.sync-pill-btn .sync-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-pill-btn.is-ok {
+  border-color: #a7d7b8;
+  background: #effaf3;
+  color: #1f6b3b;
+}
+
+.sync-pill-btn.is-err {
+  border-color: #f0b4b4;
+  background: #fff2f2;
+  color: #b42318;
+}
+
+
 
 
