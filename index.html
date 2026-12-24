@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=24" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <main class="container">
@@ -22,15 +22,15 @@
     <!-- 免開門 4 格遊戲化雪櫃 -->
     <section class="fridge-stage" aria-label="我個雪櫃">
       <div class="fridge">
-        <!-- 調味／澱粉／飲料 -->
+        <!-- 調味／飲料 -->
         <div class="shelf shelf-season">
-          <div class="shelf-label">調味／澱粉／飲料</div>
+          <div class="shelf-label">調味／飲料</div>
           <div class="shelf-items" id="shelf-season"></div>
         </div>
 
-        <!-- 蛋奶／豆腐 -->
+        <!-- 蛋奶／豆腐／冷藏肉 -->
         <div class="shelf shelf-dairy">
-          <div class="shelf-label">蛋奶／豆腐</div>
+          <div class="shelf-label">蛋奶／豆腐／冷藏肉</div>
           <div class="shelf-items" id="shelf-dairy"></div>
         </div>
 
@@ -227,8 +227,8 @@
             <label for="item-category">擺放位置</label>
             <select id="item-category">
               <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
-              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
-              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="調味/飲料">調味／飲料</option>
+              <option value="蛋奶/豆腐/冷藏肉">蛋奶／豆腐／冷藏肉</option>
               <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
               <option value="蔬果/菌藥">蔬果/菌藥</option>
             </select>
@@ -333,8 +333,8 @@
             <label for="preset-cat">擺放位置</label>
             <select id="preset-cat">
               <option value="室溫乾糧">室溫：麵包／意粉／乾糧</option>
-              <option value="調味/澱粉/飲料">調味／澱粉／飲料</option>
-              <option value="蛋奶/豆腐">蛋奶／豆腐</option>
+              <option value="調味/飲料">調味／飲料</option>
+              <option value="蛋奶/豆腐/冷藏肉">蛋奶／豆腐／冷藏肉</option>
               <option value="冷凍區">冷凍：肉類／米飯／雪糕</option>
               <option value="蔬果/菌藥">蔬果/菌藥</option>
             </select>
@@ -380,6 +380,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=24"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
