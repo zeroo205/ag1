@@ -420,6 +420,48 @@
     </div>
   </div>
 
+    <!-- AI 快速增減庫存彈窗 -->
+  <div id="ai-inv-modal" class="modal modal-layer-1 hidden" role="dialog" aria-modal="true" aria-labelledby="ai-inv-title">
+    <div class="modal-backdrop" id="ai-inv-backdrop"></div>
+    <div class="modal-box modal-tall">
+      <div class="modal-header-sticky">
+        <h2 id="ai-inv-title">🤖 AI 增減庫存</h2>
+        <button type="button" class="icon-close-btn" id="ai-inv-close" aria-label="關閉">✕</button>
+      </div>
+
+      <p class="modal-desc">直接輸入一句買咗、用咗、掉咗或者剩返幾多食材，AI 會先拆出清單畀你確認先寫入雪櫃。</p>
+      <p id="ai-inv-status" class="ai-status-line"></p>
+
+      <textarea
+        id="ai-inv-input"
+        class="ai-inv-textarea"
+        rows="3"
+        maxlength="500"
+        placeholder="例如：今日買咗20隻雞蛋一盒奶20片火腿，用咗2片芝士，過期嗰包菜心掉咗，牛奶睇返得返半盒"
+      ></textarea>
+
+      <div class="ai-inv-parse-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="ai-inv-clear-btn">清空</button>
+        <button type="button" class="btn btn-ai-ask ai-inv-parse-btn" id="ai-inv-parse-btn">✨ AI 拆解清單</button>
+      </div>
+
+      <div id="ai-inv-error" class="ai-error hidden"></div>
+
+      <div id="ai-inv-results" class="ai-inv-results hidden">
+        <div class="ai-inv-results-head">
+          <strong id="ai-inv-results-count">拆解結果</strong>
+          <span class="ai-inv-results-hint">可自由修改／剔走，撳確認先會更新庫存</span>
+        </div>
+        <div id="ai-inv-list" class="ai-inv-list"></div>
+      </div>
+
+      <div class="modal-actions ai-inv-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="ai-inv-cancel-btn">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="ai-inv-apply-btn" disabled>確認套用（0 項）</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script src="app.js?v=29"></script>
