@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小雪櫃</title>
-  <link rel="stylesheet" href="style.css?v=31" />
+  <link rel="stylesheet" href="style.css?v=32" />
 </head>
 <body>
   <main class="container">
@@ -182,14 +182,13 @@
         <button type="button" class="icon-close-btn" id="ai-settings-close" aria-label="關閉">✕</button>
       </div>
       <form id="ai-settings-form" class="item-form">
-        <div class="form-row">
+        <div class="form-row hidden" style="display: none;">
           <label for="ai-worker-url">Cloudflare Worker 網址</label>
-          <input type="url" id="ai-worker-url" placeholder="https://tonight-meal-ai.xxx.workers.dev" required />
+          <input type="url" id="ai-worker-url" placeholder="https://tonight-meal-ai.xxx.workers.dev" />
         </div>
         <div class="form-row">
           <label for="ai-passcode">通關密碼</label>
           <input type="password" id="ai-passcode" placeholder="冇設可留空" autocomplete="off" />
-          <p id="household-settings-hint" class="household-settings-hint hidden"></p>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-danger" id="ai-clear-btn">清除設定</button>
@@ -467,6 +466,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>
