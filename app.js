@@ -5,6 +5,8 @@ const AI_CONFIG_KEY = "tonight_meal_ai_config_v1";
 const SAVED_RECIPES_KEY = "tonight_meal_saved_recipes_v1";
 const CLOUD_SYNCED_KEY = "tonight_meal_cloud_synced_v1";
 const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
+const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
+const FIXED_WORKER_URL = "https://tonight-meal-ai.hateman0205.workers.dev";
 
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_PX = 10;
@@ -755,6 +757,7 @@ async function apiRequest(path, { method = "GET", body = undefined, timeoutMs = 
 
     if (!res.ok) {
       if (data && data.state) applyCloudState(data.state);
+      if (res.status === 401) clearHouseholdBadge();
       const errMsg = (data && data.error) || `請求失敗（HTTP ${res.status}）`;
       throw new Error(errMsg);
     }
@@ -1532,13 +1535,10 @@ aiAskBtn.addEventListener("click", askAiForMeal);
 
 aiSettingsForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const url = aiWorkerUrlInput.value.trim().replace(/\/+$/, "");
+  const url = FIXED_WORKER_URL.trim().replace(/\/+$/, "");
   const passcode = aiPasscodeInput.value.trim();
-  if (!/^https?:\/\/.+/i.test(url)) {
-    showToast("網址要以 https:// 或 http:// 開頭");
-    return;
-  }
   const prevUrl = aiConfig.workerUrl;
+  const prevPasscode = aiConfig.passcode;
   aiConfig = { workerUrl: url, passcode };
   saveJson(AI_CONFIG_KEY, aiConfig);
   if (prevUrl !== url) {
@@ -1546,27 +1546,31 @@ aiSettingsForm.addEventListener("submit", async (e) => {
       localStorage.removeItem(CLOUD_SYNCED_KEY);
     } catch (err) {}
   }
+  if (prevPasscode !== passcode) {
+    clearHouseholdBadge();
+  }
   updateAiConfigStatus();
   closeAiSettingsModal();
   await syncFromCloud({ silent: false, offerImportIfEmpty: true });
 });
 
 aiClearBtn.addEventListener("click", () => {
-  aiConfig = { workerUrl: "", passcode: "" };
+  aiConfig = { workerUrl: FIXED_WORKER_URL.trim().replace(/\/+$/, ""), passcode: "" };
   lastAiResponse = null;
   saveLastAiResponse(null);
+  clearHouseholdBadge();
   try {
     localStorage.removeItem(AI_CONFIG_KEY);
     localStorage.removeItem(CLOUD_SYNCED_KEY);
   } catch (err) {}
-  aiWorkerUrlInput.value = "";
+  aiWorkerUrlInput.value = aiConfig.workerUrl;
   aiPasscodeInput.value = "";
   aiResultArea.innerHTML = "";
   aiResultArea.classList.add("hidden");
   updateAiConfigStatus();
-  setSyncStatus("本機模式（未連接家庭雲端）");
+  setSyncStatus("請喺「⚙️ 設定」輸入家庭密碼");
   closeAiSettingsModal();
-  showToast("已清除本機設定，轉返本機模式");
+  showToast("已清除家庭密碼");
 });
 
 itemModalBackdrop.addEventListener("click", closeItemModal);
@@ -1847,12 +1851,12 @@ deleteItemBtn.addEventListener("click", async () => {
 // AI 設定與呼叫
 function loadAiConfig() {
   const saved = loadJson(AI_CONFIG_KEY, {});
-  if (!saved || typeof saved !== "object") {
-    return { workerUrl: "", passcode: "" };
-  }
+  const passcode = saved && typeof saved === "object"
+    ? String(saved.passcode || "").trim()
+    : "";
   return {
-    workerUrl: String(saved.workerUrl || "").trim().replace(/\/+$/, ""),
-    passcode: String(saved.passcode || "").trim()
+    workerUrl: FIXED_WORKER_URL.trim().replace(/\/+$/, ""),
+    passcode
   };
 }
 
@@ -2133,6 +2137,7 @@ async function askAiForMeal() {
     }
 
     if (!res.ok) {
+      if (res.status === 401) clearHouseholdBadge();
       let msg = (data && data.error) || `請求失敗（HTTP ${res.status}），請檢查 Worker 設定或 CORS`;
       if (res.status === 429) {
         msg += "（免費模型暫時限速，等幾秒再試一次）";
@@ -3888,6 +3893,7 @@ const aiInvCancelBtn = document.getElementById("ai-inv-cancel-btn");
 const aiInvApplyBtn = document.getElementById("ai-inv-apply-btn");
 
 let aiInvDrafts = [];
+let lastAiInvModel = "";
 
 function updateAiInvStatus() {
   if (!aiInvStatus) return;
