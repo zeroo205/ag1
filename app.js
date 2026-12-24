@@ -3962,7 +3962,7 @@ function validateAiInvDraft(d) {
 function updateAiInvApplySummary() {
   const checked = aiInvDrafts.filter((d) => d.checked);
   const invalid = checked.filter((d) => !validateAiInvDraft(d).ok);
-  aiInvResultsCount.textContent = `拆解出 ${aiInvDrafts.length} 項變動（已揀 ${checked.length} 項）`;
+  aiInvResultsCount.textContent = `拆解出 ${aiInvDrafts.length} 項變動（已揀 ${checked.length} 項）${lastAiInvModel ? `・${lastAiInvModel.split("/").pop()}` : ""}`;
   aiInvApplyBtn.disabled = checked.length === 0 || invalid.length > 0;
   if (checked.length === 0) {
     aiInvApplyBtn.textContent = "確認套用（0 項）";
@@ -4286,8 +4286,9 @@ function renderAiInvDrafts() {
         } else if (hasUnitMismatch) {
           warnEl.textContent = `⚠️ 單位唔同：庫存記「${unitLabel}」，你輸入「${draft.parsedUnit}」，請按「${unitLabel}」調整數字`;
           warnEl.classList.remove("hidden");
-        } else {
-          warnEl.classList.add("hidden");
+        } else if (draft.suspectHallucination) {
+          warnEl.textContent = `⚠️ 你輸入嘅句子好似冇提過「${target.name}」，可能係 AI 誤認，已自動取消勾選`;
+          warnEl.classList.remove("hidden");
         }
 
         const v = validateAiInvDraft(draft);
@@ -4395,6 +4396,8 @@ async function parseAiInventoryInput() {
       ? data.data.actions
       : [];
 
+    lastAiInvModel = data && data.model ? String(data.model) : "";
+
     if (rawActions.length === 0) {
       aiInvDrafts = [];
       renderAiInvDrafts();
@@ -4403,7 +4406,8 @@ async function parseAiInventoryInput() {
     }
 
     aiInvDrafts = rawActions.map((a) => ({
-      checked: a.action === "add" || Boolean(a.targetId),
+      checked: !a.suspectHallucination && (a.action === "add" || Boolean(a.targetId)),
+      suspectHallucination: Boolean(a.suspectHallucination),
       action: a.action,
       prevAction: a.action,
       targetId: a.targetId || "",
