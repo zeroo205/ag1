@@ -22,7 +22,6 @@
     <!-- 免開門 4 格遊戲化雪櫃 -->
     <section class="fridge-stage" aria-label="我個雪櫃">
       <div class="fridge">
-
         <!-- 調味／澱粉／飲料 -->
         <div class="shelf shelf-season">
           <div class="shelf-label">調味／澱粉／飲料</div>
@@ -74,7 +73,7 @@
   </main>
 
   <!-- 菜式推介彈窗 -->
-  <div id="recommend-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
+  <div id="recommend-modal" class="modal modal-layer-1 hidden" role="dialog" aria-modal="true" aria-labelledby="recommend-modal-title">
     <div class="modal-backdrop" id="recommend-modal-backdrop"></div>
     <div class="modal-box modal-tall">
       <div class="modal-header-sticky">
@@ -82,7 +81,7 @@
         <button type="button" class="icon-close-btn" id="recommend-modal-close" aria-label="關閉">✕</button>
       </div>
 
-      <!-- AI 智慧度菜區（放最頂，經 Cloudflare Worker 代理） -->
+      <!-- AI 智慧度菜區（經 Cloudflare Worker 代理） -->
       <section class="ai-panel" aria-label="AI 幫我度煮乜好">
         <div class="ai-header">
           <h3>🤖 AI 幫我度煮乜好</h3>
@@ -112,24 +111,29 @@
   </div>
 
   <!-- 食譜詳細煮法彈窗 -->
-  <div id="recipe-detail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recipe-detail-title">
+  <div id="recipe-detail-modal" class="modal modal-layer-2 hidden" role="dialog" aria-modal="true" aria-labelledby="recipe-detail-title">
     <div class="modal-backdrop" id="recipe-detail-backdrop"></div>
     <div class="modal-box modal-tall">
       <div class="modal-header-sticky">
-        <h2 id="recipe-detail-title">📖 食譜詳情</h2>
+        <div class="recipe-detail-head">
+          <h2 id="recipe-detail-title">食譜詳情</h2>
+          <div id="recipe-detail-badges" class="ai-badge-group"></div>
+        </div>
         <button type="button" class="icon-close-btn" id="recipe-detail-close" aria-label="關閉">✕</button>
       </div>
+
       <div id="recipe-detail-body" class="recipe-detail-body"></div>
-      <div class="detail-footer-actions">
+
+      <div class="recipe-detail-footer">
         <button type="button" class="btn btn-primary btn-sm recipe-cook-btn" id="recipe-detail-cook-btn">就煮呢味（扣庫存）</button>
-        <button type="button" class="btn btn-secondary btn-sm btn-save-recipe" id="recipe-detail-save-btn">☆ 加入食譜</button>
+        <button type="button" class="btn btn-secondary btn-sm btn-save-recipe hidden" id="recipe-detail-save-btn">☆ 加入食譜</button>
         <button type="button" class="btn btn-danger btn-sm btn-remove-recipe hidden" id="recipe-detail-remove-btn">移除</button>
       </div>
     </div>
   </div>
 
   <!-- AI 代理設定彈窗（網址與密碼只存本機 localStorage） -->
-  <div id="ai-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
+  <div id="ai-settings-modal" class="modal modal-layer-3 hidden" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
     <div class="modal-backdrop" id="ai-settings-backdrop"></div>
     <div class="modal-box">
       <div class="modal-header-sticky">
@@ -159,7 +163,7 @@
   </div>
 
   <!-- 新增 / 編輯食材彈窗 -->
-  <div id="item-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+  <div id="item-modal" class="modal modal-layer-1 hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
     <div class="modal-backdrop" id="item-modal-backdrop"></div>
     <div class="modal-box">
       <h3 id="item-modal-title">📝 記錄買咗嘅餸</h3>
@@ -182,32 +186,37 @@
           <input type="text" id="item-name" placeholder="例如：麵包、意粉、汽水、雪糕、雞蛋" required />
         </div>
 
-        <!-- 自定 / 修改公仔區塊（撳公仔先展開選單） -->
+        <!-- 自定 / 修改公仔區塊（收合式） -->
         <div class="form-row">
-          <label>食材公仔（撳公仔揀 Emoji，或上傳自定圖片）</label>
+          <label>食材公仔（撳公仔展開選擇，或上傳圖片）</label>
           <div class="icon-editor">
             <button
               type="button"
               class="icon-preview"
-              id="icon-preview-btn"
+              id="icon-preview"
               aria-expanded="false"
-              aria-controls="emoji-palette"
-              aria-label="展開或收起公仔選單"
-              title="撳呢度展開／收起公仔選單"
+              aria-controls="emoji-picker-panel"
+              aria-label="展開揀食材公仔"
             >
-              <span id="icon-preview-inner" class="icon-preview-inner"></span>
+              <span id="icon-preview-content" class="icon-preview-content"></span>
               <span class="icon-preview-badge" id="icon-preview-badge" aria-hidden="true">▾</span>
             </button>
             <div class="icon-controls">
               <input type="text" id="item-emoji-input" maxlength="16" placeholder="輸入/貼上任意 Emoji" />
               <div class="icon-btn-row">
+                <button type="button" class="mini-action-btn" id="toggle-emoji-palette-btn" aria-expanded="false" aria-controls="emoji-picker-panel">😀 揀公仔</button>
                 <label class="mini-action-btn" for="item-img-input">📷 上傳圖片</label>
                 <input type="file" id="item-img-input" accept="image/*" class="hidden" />
                 <button type="button" class="mini-action-btn" id="reset-icon-btn">恢復預設</button>
               </div>
             </div>
           </div>
-          <div class="emoji-palette hidden" id="emoji-palette" aria-label="快選公仔圖示"></div>
+
+          <div id="emoji-picker-panel" class="emoji-picker-panel hidden">
+            <div class="emoji-picker-hint">撳下面任何一個公仔即可套用（可上下滑動）</div>
+            <div class="emoji-palette" id="emoji-palette" aria-label="快選公仔圖示"></div>
+          </div>
+
           <label class="remember-row">
             <input type="checkbox" id="remember-icon-chk" />
             <span>記住呢個公仔，下次同名食材自動套用</span>
@@ -233,12 +242,12 @@
 
         <div class="form-grid-2">
           <div class="form-row">
-            <label for="item-unit">單位（可輸入或撳 ▾ 揀）</label>
+            <label for="item-unit">單位（可打字或揀 Preset）</label>
             <div class="unit-combo">
-              <input type="text" id="item-unit" value="份" placeholder="盒 / 袋 / 包 / 罐" />
-              <div class="unit-combo-picker" aria-hidden="false">
-                <span class="unit-combo-caret" aria-hidden="true">▾</span>
-                <select id="item-unit-preset" class="unit-select-trigger" aria-label="揀常用單位"></select>
+              <input type="text" id="item-unit" value="份" placeholder="自定單位" />
+              <div class="unit-select-wrap">
+                <span class="unit-select-arrow" aria-hidden="true">▾</span>
+                <select id="item-unit-preset" class="unit-preset-select" aria-label="選擇常用單位"></select>
               </div>
             </div>
           </div>
@@ -248,9 +257,18 @@
           </div>
         </div>
 
-        <!-- 到期日 Preset 快捷掣 -->
+        <!-- 到期日快捷 Preset -->
         <div class="form-row">
-          <div class="expiry-presets" id="expiry-presets" role="group" aria-label="到期日快選"></div>
+          <div class="expiry-presets" id="expiry-presets" aria-label="到期日快捷選擇">
+            <button type="button" class="expiry-preset-btn" data-days="0">今日</button>
+            <button type="button" class="expiry-preset-btn" data-days="3">3日</button>
+            <button type="button" class="expiry-preset-btn" data-days="7">1星期</button>
+            <button type="button" class="expiry-preset-btn" data-days="14">2星期</button>
+            <button type="button" class="expiry-preset-btn" data-months="1">1個月</button>
+            <button type="button" class="expiry-preset-btn" data-months="3">3個月</button>
+            <button type="button" class="expiry-preset-btn" data-months="6">半年</button>
+            <button type="button" class="expiry-preset-btn" data-months="12">1年</button>
+          </div>
         </div>
 
         <div class="modal-actions">
@@ -263,7 +281,7 @@
   </div>
 
   <!-- 重複同名食材選擇彈窗 -->
-  <div id="dup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
+  <div id="dup-modal" class="modal modal-layer-3 hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
     <div class="modal-backdrop" id="dup-modal-backdrop"></div>
     <div class="modal-box">
       <h3 id="dup-modal-title">已經有同名食材</h3>
@@ -277,7 +295,7 @@
   </div>
 
   <!-- 管理常用食材彈窗 -->
-  <div id="preset-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
+  <div id="preset-modal" class="modal modal-layer-3 hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
     <div class="modal-backdrop" id="preset-modal-backdrop"></div>
     <div class="modal-box modal-tall" id="preset-modal-box">
       <div class="modal-header-sticky">
@@ -311,10 +329,10 @@
           <div class="form-row">
             <label for="preset-unit">預設單位</label>
             <div class="unit-combo">
-              <input type="text" id="preset-unit" value="份" placeholder="盒 / 袋 / 包" />
-              <div class="unit-combo-picker">
-                <span class="unit-combo-caret" aria-hidden="true">▾</span>
-                <select id="preset-unit-preset" class="unit-select-trigger" aria-label="揀常用預設單位"></select>
+              <input type="text" id="preset-unit" value="份" placeholder="自定單位" />
+              <div class="unit-select-wrap">
+                <span class="unit-select-arrow" aria-hidden="true">▾</span>
+                <select id="preset-unit-preset" class="unit-preset-select" aria-label="選擇常用預設單位"></select>
               </div>
             </div>
           </div>
@@ -334,7 +352,7 @@
   </div>
 
   <!-- 確認煮餸彈窗 -->
-  <div id="cook-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cook-modal-title">
+  <div id="cook-modal" class="modal modal-layer-4 hidden" role="dialog" aria-modal="true" aria-labelledby="cook-modal-title">
     <div class="modal-backdrop" id="cook-modal-backdrop"></div>
     <div class="modal-box">
       <h3 id="cook-modal-title">確認煮呢味？</h3>
@@ -347,7 +365,7 @@
     </div>
   </div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast hidden"></div>
 
   <script src="app.js?v=22"></script>
 </body>
