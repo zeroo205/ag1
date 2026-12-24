@@ -259,6 +259,11 @@ const itemQtyInput = document.getElementById("item-qty");
 const itemUnitInput = document.getElementById("item-unit");
 const itemUnitPreset = document.getElementById("item-unit-preset");
 const itemExpiryInput = document.getElementById("item-expiry");
+const expiryCombo = document.getElementById("expiry-combo");
+const expiryTriggerBtn = document.getElementById("expiry-trigger-btn");
+const expiryTriggerText = document.getElementById("expiry-trigger-text");
+const expiryTriggerBadge = document.getElementById("expiry-trigger-badge");
+const expiryPickerPanel = document.getElementById("expiry-picker-panel");
 const expiryPresets = document.getElementById("expiry-presets");
 const deleteItemBtn = document.getElementById("delete-item-btn");
 const itemModalCancel = document.getElementById("item-modal-cancel");
@@ -268,7 +273,6 @@ const iconPreview = document.getElementById("icon-preview");
 const iconPreviewContent = document.getElementById("icon-preview-content");
 const iconPreviewBadge = document.getElementById("icon-preview-badge");
 const itemEmojiInput = document.getElementById("item-emoji-input");
-const toggleEmojiPaletteBtn = document.getElementById("toggle-emoji-palette-btn");
 const itemImgInput = document.getElementById("item-img-input");
 const resetIconBtn = document.getElementById("reset-icon-btn");
 const emojiPickerPanel = document.getElementById("emoji-picker-panel");
@@ -850,13 +854,10 @@ async function importLocalToCloud({ skipConfirm = false } = {}) {
 // 收合式公仔選擇器
 function setEmojiPickerOpen(open) {
   const isOpen = Boolean(open);
+  if (isOpen) setExpiryPickerOpen(false);
   if (emojiPickerPanel) emojiPickerPanel.classList.toggle("hidden", !isOpen);
   if (iconPreview) iconPreview.setAttribute("aria-expanded", String(isOpen));
   if (iconPreviewBadge) iconPreviewBadge.textContent = isOpen ? "▴" : "▾";
-  if (toggleEmojiPaletteBtn) {
-    toggleEmojiPaletteBtn.setAttribute("aria-expanded", String(isOpen));
-    toggleEmojiPaletteBtn.textContent = isOpen ? "▴ 收起公仔" : "😀 揀公仔";
-  }
 }
 
 function toggleEmojiPicker() {
@@ -883,7 +884,6 @@ PALETTE_EMOJIS.forEach((em) => {
 });
 
 if (iconPreview) iconPreview.addEventListener("click", toggleEmojiPicker);
-if (toggleEmojiPaletteBtn) toggleEmojiPaletteBtn.addEventListener("click", toggleEmojiPicker);
 
 // 單位下拉 Preset 綁定
 function populateUnitSelect(selectEl) {
@@ -922,7 +922,21 @@ function bindUnitCombo(inputEl, selectEl) {
 bindUnitCombo(itemUnitInput, itemUnitPreset);
 bindUnitCombo(presetUnitInput, presetUnitPreset);
 
-// 到期日快捷 Preset 按鈕
+// 到期日合併下拉（Preset ＋ 自訂日期）
+function setExpiryPickerOpen(open) {
+  const isOpen = Boolean(open);
+  if (isOpen) setEmojiPickerOpen(false);
+  if (expiryPickerPanel) expiryPickerPanel.classList.toggle("hidden", !isOpen);
+  if (expiryTriggerBtn) expiryTriggerBtn.setAttribute("aria-expanded", String(isOpen));
+  if (expiryTriggerBadge) expiryTriggerBadge.textContent = isOpen ? "▴" : "▾";
+}
+
+function toggleExpiryPicker() {
+  if (!expiryPickerPanel) return;
+  const isOpen = !expiryPickerPanel.classList.contains("hidden");
+  setExpiryPickerOpen(!isOpen);
+}
+
 function addDays(baseDate, days) {
   const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
   d.setDate(d.getDate() + days);
@@ -948,30 +962,75 @@ function computeExpiryFromBtn(btn) {
   return toLocalDateStr(addDays(today, days));
 }
 
-function syncExpiryPresetActive() {
-  if (!expiryPresets) return;
-  const currentVal = itemExpiryInput.value;
-  expiryPresets.querySelectorAll(".expiry-preset-btn").forEach((btn) => {
-    btn.classList.toggle("active", Boolean(currentVal && computeExpiryFromBtn(btn) === currentVal));
-  });
+function formatExpiryTriggerLabel(dateStr) {
+  if (!dateStr) return "📅 選擇到期日";
+  let hint = "";
+  const matchedBtn = expiryPresets
+    ? [...expiryPresets.querySelectorAll(".expiry-preset-btn")].find(
+        (btn) => btn.dataset.months !== undefined && btn.dataset.months !== "" && computeExpiryFromBtn(btn) === dateStr
+      )
+    : null;
+  if (matchedBtn) {
+    const months = Number(matchedBtn.dataset.months);
+    if (Number.isFinite(months) && months > 0) {
+      hint = months % 12 === 0 ? `${months / 12} 年後` : `${months} 個月後`;
+    }
+  }
+  if (!hint) {
+    const days = daysUntil(dateStr);
+    if (Number.isFinite(days)) {
+      if (days < 0) hint = `已過期 ${Math.abs(days)} 日`;
+      else if (days === 0) hint = "今日";
+      else if (days === 1) hint = "聽日";
+      else hint = `${days} 日後`;
+    }
+  }
+  return hint ? `📅 ${dateStr}（${hint}）` : `📅 ${dateStr}`;
 }
+
+function syncExpiryPresetActive() {
+  const currentVal = itemExpiryInput.value;
+  if (expiryPresets) {
+    expiryPresets.querySelectorAll(".expiry-preset-btn").forEach((btn) => {
+      btn.classList.toggle("active", Boolean(currentVal && computeExpiryFromBtn(btn) === currentVal));
+    });
+  }
+  if (expiryTriggerText) {
+    expiryTriggerText.textContent = formatExpiryTriggerLabel(currentVal);
+  }
+}
+
+if (expiryTriggerBtn) expiryTriggerBtn.addEventListener("click", toggleExpiryPicker);
 
 if (expiryPresets) {
   expiryPresets.querySelectorAll(".expiry-preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       itemExpiryInput.value = computeExpiryFromBtn(btn);
       syncExpiryPresetActive();
+      setExpiryPickerOpen(false);
     });
   });
 }
 itemExpiryInput.addEventListener("input", syncExpiryPresetActive);
 itemExpiryInput.addEventListener("change", syncExpiryPresetActive);
 
+document.addEventListener("click", (e) => {
+  if (
+    expiryPickerPanel &&
+    !expiryPickerPanel.classList.contains("hidden") &&
+    expiryCombo &&
+    !expiryCombo.contains(e.target) &&
+    e.target !== itemExpiryInput
+  ) {
+    setExpiryPickerOpen(false);
+  }
+});
+
 aiPrefChips.querySelectorAll(".ai-chip").forEach((chip) => {
   chip.addEventListener("click", () => chip.classList.toggle("active"));
 });
 
-// 鍵盤 Escape 關閉最上層彈窗
+// 鍵盤 Escape 關閉最上層面板／彈窗
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (cookModal && !cookModal.classList.contains("hidden")) closeCookModal();
@@ -979,8 +1038,11 @@ document.addEventListener("keydown", (e) => {
   else if (presetModal && !presetModal.classList.contains("hidden")) closePresetModal();
   else if (aiSettingsModal && !aiSettingsModal.classList.contains("hidden")) closeAiSettingsModal();
   else if (recipeDetailModal && !recipeDetailModal.classList.contains("hidden")) closeRecipeDetailModal();
-  else if (itemModal && !itemModal.classList.contains("hidden")) closeItemModal();
-  else if (recommendModal && !recommendModal.classList.contains("hidden")) closeRecommendModal();
+  else if (itemModal && !itemModal.classList.contains("hidden")) {
+    if (emojiPickerPanel && !emojiPickerPanel.classList.contains("hidden")) setEmojiPickerOpen(false);
+    else if (expiryPickerPanel && !expiryPickerPanel.classList.contains("hidden")) setExpiryPickerOpen(false);
+    else closeItemModal();
+  } else if (recommendModal && !recommendModal.classList.contains("hidden")) closeRecommendModal();
 });
 
 // 雲端手動同步 + 自動切返分頁同步
@@ -1273,7 +1335,12 @@ itemForm.addEventListener("submit", async (e) => {
   const qty = parseFloat(itemQtyInput.value);
   const unit = itemUnitInput.value.trim() || "份";
   const expiry = itemExpiryInput.value;
-  if (!name || isNaN(qty) || qty <= 0 || !expiry) return;
+  if (!name || isNaN(qty) || qty <= 0) return;
+  if (!expiry) {
+    setExpiryPickerOpen(true);
+    showToast("請先揀到期日");
+    return;
+  }
 
   const iconFields = {
     customEmoji: currentCustomEmoji,
@@ -1709,13 +1776,10 @@ function buildCardHintRow(details) {
   actionText.textContent = details.steps.length > 0 ? "📖 撳卡片睇詳細煮法" : "📖 撳卡片睇詳情";
   hint.appendChild(actionText);
 
-  const metaParts = [];
-  if (details.cookTime) metaParts.push(`⏱️ ${details.cookTime}`);
-  if (details.servings) metaParts.push(`🍽️ ${details.servings}`);
-  if (metaParts.length > 0) {
+  if (details.cookTime) {
     const metaSpan = document.createElement("span");
     metaSpan.className = "recipe-card-meta";
-    metaSpan.textContent = metaParts.join("・");
+    metaSpan.textContent = `⏱️ ${details.cookTime}`;
     hint.appendChild(metaSpan);
   }
   return hint;
@@ -2727,6 +2791,7 @@ function openItemModal(item) {
   presetSelect.value = "";
   rememberIconChk.checked = false;
   setEmojiPickerOpen(false);
+  setExpiryPickerOpen(false);
 
   if (item) {
     itemModalTitle.textContent = `編輯「${item.name}」`;
@@ -2771,6 +2836,7 @@ function openItemModal(item) {
 
 function closeItemModal() {
   setEmojiPickerOpen(false);
+  setExpiryPickerOpen(false);
   itemModal.classList.add("hidden");
   updateBodyModalLock();
 }
