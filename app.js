@@ -6,10 +6,13 @@ const SAVED_RECIPES_KEY = "tonight_meal_saved_recipes_v1";
 const CLOUD_SYNCED_KEY = "tonight_meal_cloud_synced_v1";
 const LAST_AI_RECIPES_KEY = "tonight_meal_last_ai_recipes_v1";
 
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_PX = 10;
+
 const CAT_ORDER = [
   { key: "室溫乾糧", label: "室溫：麵包／意粉／乾糧" },
   { key: "調味/飲料", label: "調味／飲料" },
-  { key: "蛋奶/豆腐/冷藏肉", label: "蛋奶／豆腐／生鮮食品" },
+  { key: "蛋奶/豆腐/生鮮食品", label: "蛋奶／豆腐／生鮮食品" },
   { key: "冷凍區", label: "冷凍：肉類／米飯／雪糕" },
   { key: "蔬果/菌藥", label: "蔬果/菌藥" }
 ];
@@ -24,11 +27,11 @@ const DEFAULT_PRESETS = [
   { name: "汽水", cat: "調味/飲料", unit: "罐", emoji: "" },
   { name: "奶茶", cat: "調味/飲料", unit: "杯", emoji: "" },
   { name: "白飯", cat: "調味/飲料", unit: "碗", emoji: "" },
-  { name: "雞蛋", cat: "蛋奶/豆腐/冷藏肉", unit: "盒", emoji: "" },
-  { name: "牛奶", cat: "蛋奶/豆腐/冷藏肉", unit: "盒", emoji: "" },
-  { name: "豆腐", cat: "蛋奶/豆腐/冷藏肉", unit: "盒", emoji: "" },
-  { name: "芝士", cat: "蛋奶/豆腐/冷藏肉", unit: "包", emoji: "" },
-  { name: "乳酪", cat: "蛋奶/豆腐/冷藏肉", unit: "杯", emoji: "" },
+  { name: "雞蛋", cat: "蛋奶/豆腐/生鮮食品", unit: "盒", emoji: "" },
+  { name: "牛奶", cat: "蛋奶/豆腐/生鮮食品", unit: "盒", emoji: "" },
+  { name: "豆腐", cat: "蛋奶/豆腐/生鮮食品", unit: "盒", emoji: "" },
+  { name: "芝士", cat: "蛋奶/豆腐/生鮮食品", unit: "包", emoji: "" },
+  { name: "乳酪", cat: "蛋奶/豆腐/生鮮食品", unit: "杯", emoji: "" },
   { name: "豬肉", cat: "冷凍區", unit: "份", emoji: "" },
   { name: "雞肉", cat: "冷凍區", unit: "份", emoji: "" },
   { name: "牛肉", cat: "冷凍區", unit: "份", emoji: "" },
@@ -176,7 +179,7 @@ const EMOJI_MAP = [
 
 const FREEZER_KEYS = ["雪糕", "冰淇淋", "雪條", "冰棒", "冷凍", "急凍"];
 const DRINK_KEYS = ["果汁", "橙汁", "蘋果汁", "葡萄汁", "檸檬茶", "奶茶", "綠茶", "紅茶", "烏龍", "茶", "可樂", "汽水", "梳打", "氣泡水", "咖啡", "飲料", "飲品", "啤酒", "礦泉水", "蒸餾水", "飲用水", "枝裝水"];
-const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油", "火腿", "煙肉", "培根", "冷肉", "冷藏肉", "凍熟肉", "火雞片", "沙樂美", "莎樂美"];
+const DAIRY_KEYS = ["蛋", "牛奶", "鮮奶", "乳酪", "芝士", "豆腐", "豆漿", "牛油", "火腿", "煙肉", "培根", "冷肉", "冷藏肉", "凍熟肉", "火雞片", "沙樂美", "莎樂美", "生鮮"];
 const FRESH_KEYS = ["菜", "番茄", "蕃茄", "西蘭花", "蘿蔔", "洋蔥", "蒜", "蔥", "粟米", "菇", "菌", "木耳", "藥材", "紅棗", "枸杞", "黨參", "北芪", "蓮子", "百合", "薑", "辣椒", "椒", "蘋果", "橙", "檸檬", "蕉", "果", "梨", "提子", "士多啤梨"];
 const PANTRY_KEYS = ["麵包", "方包", "多士", "牛角包", "餐包", "貝果", "意粉", "意大利粉", "通粉", "螺絲粉", "即食麵", "公仔麵", "烏冬", "麵", "米粉", "粉絲", "白米", "糙米", "麥片", "燕麥", "餅乾", "曲奇", "乾糧", "罐頭"];
 const MEAT_KEYS = ["豬", "牛", "雞", "鴨", "魚", "蝦", "蟹", "肉", "排骨", "丸", "腸"];
@@ -191,6 +194,7 @@ let lastAiResponse = loadJson(LAST_AI_RECIPES_KEY, null);
 let pendingCookRecipe = null;
 let cookSelections = [];
 let pendingNewItem = null;
+let quickQtyState = null;
 let categoryTouched = false;
 let syncInFlight = null;
 let lastSyncTimestamp = 0;
@@ -216,6 +220,22 @@ const shelfSeason = document.getElementById("shelf-season");
 const shelfDairy = document.getElementById("shelf-dairy");
 const shelfFreezer = document.getElementById("shelf-freezer");
 const shelfFresh = document.getElementById("shelf-fresh");
+
+const quickQtyModal = document.getElementById("quick-qty-modal");
+const quickQtyBackdrop = document.getElementById("quick-qty-backdrop");
+const quickQtyClose = document.getElementById("quick-qty-close");
+const quickQtyIcon = document.getElementById("quick-qty-icon");
+const quickQtyTitle = document.getElementById("quick-qty-title");
+const quickQtyMeta = document.getElementById("quick-qty-meta");
+const quickQtyMinusBtn = document.getElementById("quick-qty-minus");
+const quickQtyInput = document.getElementById("quick-qty-input");
+const quickQtyPlusBtn = document.getElementById("quick-qty-plus");
+const quickQtyUnit = document.getElementById("quick-qty-unit");
+const quickQtyPreview = document.getElementById("quick-qty-preview");
+const quickQtyChips = document.getElementById("quick-qty-chips");
+const quickQtyEditBtn = document.getElementById("quick-qty-edit-btn");
+const quickQtyCancelBtn = document.getElementById("quick-qty-cancel");
+const quickQtySaveBtn = document.getElementById("quick-qty-save");
 
 const recommendModal = document.getElementById("recommend-modal");
 const recommendModalBackdrop = document.getElementById("recommend-modal-backdrop");
@@ -257,6 +277,8 @@ const managePresetsBtn = document.getElementById("manage-presets-btn");
 const itemNameInput = document.getElementById("item-name");
 const itemCategoryInput = document.getElementById("item-category");
 const itemQtyInput = document.getElementById("item-qty");
+const itemQtyMinusBtn = document.getElementById("item-qty-minus");
+const itemQtyPlusBtn = document.getElementById("item-qty-plus");
 const itemUnitInput = document.getElementById("item-unit");
 const itemUnitPreset = document.getElementById("item-unit-preset");
 const itemExpiryInput = document.getElementById("item-expiry");
@@ -418,10 +440,18 @@ function sortMatchCandidates(arr) {
   });
 }
 
-// 兼容舊版分類名稱（例如雲端已有「調味/澱粉/飲料」或「蛋奶/豆腐」紀錄）
+// 兼容舊版分類名稱（例如雲端已有「調味/澱粉/飲料」、「蛋奶/豆腐」或「蛋奶/豆腐/冷藏肉」紀錄）
 function normalizeCategoryKey(cat) {
   if (cat === "調味/飲料" || cat === "調味/澱粉/飲料" || cat === "調味/澱粉") return "調味/飲料";
-  if (cat === "蛋奶/豆腐/冷藏肉" || cat === "蛋奶/豆腐" || cat === "蛋奶/豆腐/冷肉" || cat === "蛋奶/豆腐/熟肉") return "蛋奶/豆腐/冷藏肉";
+  if (
+    cat === "蛋奶/豆腐/生鮮食品" ||
+    cat === "蛋奶/豆腐/冷藏肉" ||
+    cat === "蛋奶/豆腐" ||
+    cat === "蛋奶/豆腐/冷肉" ||
+    cat === "蛋奶/豆腐/熟肉"
+  ) {
+    return "蛋奶/豆腐/生鮮食品";
+  }
   if (cat === "冷凍區" || cat === "冷凍肉類") return "冷凍區";
   if (cat === "蔬果/菌藥" || cat === "蔬果菇藥辣") return "蔬果/菌藥";
   if (cat === "室溫乾糧") return "室溫乾糧";
@@ -431,7 +461,7 @@ function normalizeCategoryKey(cat) {
 function detectCategoryByName(name) {
   if (FREEZER_KEYS.some((k) => name.includes(k))) return "冷凍區";
   if (DRINK_KEYS.some((k) => name.includes(k))) return "調味/飲料";
-  if (DAIRY_KEYS.some((k) => name.includes(k))) return "蛋奶/豆腐/冷藏肉";
+  if (DAIRY_KEYS.some((k) => name.includes(k))) return "蛋奶/豆腐/生鮮食品";
   if (FRESH_KEYS.some((k) => name.includes(k))) return "蔬果/菌藥";
   if (PANTRY_KEYS.some((k) => name.includes(k)) || name === "米") return "室溫乾糧";
   if (MEAT_KEYS.some((k) => name.includes(k))) return "冷凍區";
@@ -442,14 +472,14 @@ function detectCategoryByName(name) {
 function getShelfKey(item) {
   const cat = normalizeCategoryKey(item.category);
   if (cat === "調味/飲料") return "season";
-  if (cat === "蛋奶/豆腐/冷藏肉") return "dairy";
+  if (cat === "蛋奶/豆腐/生鮮食品") return "dairy";
   if (cat === "冷凍區") return "freezer";
   if (cat === "蔬果/菌藥") return "fresh";
   if (cat === "室溫乾糧") return "pantry";
 
   const detected = detectCategoryByName(item.name || "");
   if (detected === "冷凍區") return "freezer";
-  if (detected === "蛋奶/豆腐/冷藏肉") return "dairy";
+  if (detected === "蛋奶/豆腐/生鮮食品") return "dairy";
   if (detected === "蔬果/菌藥") return "fresh";
   if (detected === "室溫乾糧") return "pantry";
   if (detected === "調味/飲料") return "season";
@@ -460,7 +490,7 @@ function getShelfKey(item) {
 }
 
 function shelfKeyToCategory(shelfKey) {
-  if (shelfKey === "dairy") return "蛋奶/豆腐/冷藏肉";
+  if (shelfKey === "dairy") return "蛋奶/豆腐/生鮮食品";
   if (shelfKey === "freezer") return "冷凍區";
   if (shelfKey === "fresh") return "蔬果/菌藥";
   if (shelfKey === "pantry") return "室溫乾糧";
@@ -517,6 +547,7 @@ function createIconNode(iconObj, imgClassName, emojiClassName) {
     const img = document.createElement("img");
     img.src = iconObj.value;
     img.alt = "";
+    img.draggable = false;
     img.className = imgClassName;
     return img;
   }
@@ -696,6 +727,7 @@ function applyCloudState(state) {
     renderPresetManagerList();
   }
   refreshOpenRecipeDetailModal();
+  refreshOpenQuickQtyModal();
 }
 
 async function apiRequest(path, { method = "GET", body = undefined, timeoutMs = 20000 } = {}) {
@@ -860,6 +892,376 @@ async function importLocalToCloud({ skipConfirm = false } = {}) {
       importLocalBtn.textContent = "📤 將呢部機舊資料匯入雲端";
     }
   }
+}
+
+// 編輯彈窗內數量加減按鈕
+function getItemQtyStep() {
+  return getDeductStep(itemUnitInput.value);
+}
+
+function syncItemQtyStepper() {
+  if (!itemQtyMinusBtn) return;
+  const step = getItemQtyStep();
+  const current = parseFloat(itemQtyInput.value);
+  itemQtyMinusBtn.disabled = !Number.isFinite(current) || current <= step;
+}
+
+function adjustItemQty(delta) {
+  const step = getItemQtyStep();
+  const raw = parseFloat(itemQtyInput.value);
+  const current = Number.isFinite(raw) && raw > 0 ? raw : 0;
+  const rawNext = roundQty(current + delta);
+  const next = delta < 0 ? (rawNext >= 0.01 ? rawNext : step) : rawNext;
+  itemQtyInput.value = String(next);
+  syncItemQtyStepper();
+}
+
+if (itemQtyMinusBtn) {
+  itemQtyMinusBtn.addEventListener("click", () => adjustItemQty(-getItemQtyStep()));
+}
+if (itemQtyPlusBtn) {
+  itemQtyPlusBtn.addEventListener("click", () => adjustItemQty(getItemQtyStep()));
+}
+itemQtyInput.addEventListener("input", syncItemQtyStepper);
+itemUnitInput.addEventListener("input", syncItemQtyStepper);
+if (itemUnitPreset) itemUnitPreset.addEventListener("change", syncItemQtyStepper);
+
+// 長按快速加減庫存彈窗
+function openQuickQtyModal(item) {
+  const latest = inventory.find((x) => x.id === item.id);
+  if (!latest) return;
+
+  const originalQty = Math.max(0, roundQty(Number(latest.qty)));
+  const unitLabel = latest.unit || "份";
+  const step = getDeductStep(unitLabel);
+
+  quickQtyState = {
+    itemId: latest.id,
+    originalQty,
+    currentQty: originalQty,
+    unitLabel,
+    step
+  };
+
+  quickQtyIcon.innerHTML = "";
+  quickQtyIcon.appendChild(createIconNode(resolveIcon(latest), "", ""));
+  quickQtyTitle.textContent = latest.name;
+  quickQtyMeta.textContent = `${shelfKeyToLabel(getShelfKey(latest))}・現有 ${originalQty} ${unitLabel}${latest.expiry ? `・到期：${latest.expiry}${formatExpiryTag(daysUntil(latest.expiry))}` : ""}`;
+  quickQtyUnit.textContent = unitLabel;
+  quickQtyInput.value = String(originalQty);
+
+  quickQtyChips.innerHTML = "";
+  const chipDeltas = step === 1 ? [-2, -1, 1, 2, 5] : [-1, -0.5, -0.25, 0.25, 0.5, 1];
+  chipDeltas.forEach((delta) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `qq-chip ${delta < 0 ? "qq-chip-minus" : "qq-chip-plus"}`;
+    chip.textContent = delta > 0 ? `+${delta}` : String(delta).replace("-", "−");
+    chip.addEventListener("click", () => {
+      if (!quickQtyState) return;
+      const base = quickQtyState.currentQty === null ? 0 : quickQtyState.currentQty;
+      const next = Math.max(0, roundQty(base + delta));
+      quickQtyState.currentQty = next;
+      quickQtyInput.value = String(next);
+      syncQuickQtyPreview();
+    });
+    quickQtyChips.appendChild(chip);
+  });
+
+  const zeroChip = document.createElement("button");
+  zeroChip.type = "button";
+  zeroChip.className = "qq-chip qq-chip-zero";
+  zeroChip.textContent = "歸零";
+  zeroChip.addEventListener("click", () => {
+    if (!quickQtyState) return;
+    quickQtyState.currentQty = 0;
+    quickQtyInput.value = "0";
+    syncQuickQtyPreview();
+  });
+  quickQtyChips.appendChild(zeroChip);
+
+  syncQuickQtyPreview();
+  quickQtyModal.classList.remove("hidden");
+  updateBodyModalLock();
+}
+
+function closeQuickQtyModal() {
+  quickQtyState = null;
+  quickQtyModal.classList.add("hidden");
+  updateBodyModalLock();
+}
+
+function refreshOpenQuickQtyModal() {
+  if (!quickQtyModal || quickQtyModal.classList.contains("hidden") || !quickQtyState) return;
+  const latest = inventory.find((x) => x.id === quickQtyState.itemId);
+  if (!latest) {
+    closeQuickQtyModal();
+    return;
+  }
+  quickQtyState.originalQty = Math.max(0, roundQty(Number(latest.qty)));
+  quickQtyState.unitLabel = latest.unit || "份";
+  quickQtyTitle.textContent = latest.name;
+  quickQtyIcon.innerHTML = "";
+  quickQtyIcon.appendChild(createIconNode(resolveIcon(latest), "", ""));
+  quickQtyMeta.textContent = `${shelfKeyToLabel(getShelfKey(latest))}・現有 ${quickQtyState.originalQty} ${quickQtyState.unitLabel}${latest.expiry ? `・到期：${latest.expiry}${formatExpiryTag(daysUntil(latest.expiry))}` : ""}`;
+  quickQtyUnit.textContent = quickQtyState.unitLabel;
+  syncQuickQtyPreview();
+}
+
+function syncQuickQtyPreview() {
+  if (!quickQtyState) return;
+  const { originalQty, currentQty, unitLabel } = quickQtyState;
+
+  quickQtyPreview.classList.remove("is-changed", "is-depleted", "is-error");
+  quickQtySaveBtn.classList.remove("btn-danger");
+  quickQtySaveBtn.classList.add("btn-primary");
+
+  if (currentQty === null || !Number.isFinite(currentQty) || currentQty < 0) {
+    quickQtyPreview.textContent = "請輸入有效數量（0 或以上）";
+    quickQtyPreview.classList.add("is-error");
+    quickQtyMinusBtn.disabled = true;
+    quickQtySaveBtn.disabled = true;
+    quickQtySaveBtn.textContent = "儲存";
+    return;
+  }
+
+  const next = roundQty(currentQty);
+  quickQtyMinusBtn.disabled = next <= 0;
+  quickQtySaveBtn.disabled = false;
+
+  if (next === 0) {
+    quickQtyPreview.textContent = `原本 ${originalQty} → 0 ${unitLabel}（儲存後將拎走移除）`;
+    quickQtyPreview.classList.add("is-depleted");
+    quickQtySaveBtn.classList.remove("btn-primary");
+    quickQtySaveBtn.classList.add("btn-danger");
+    quickQtySaveBtn.textContent = "拎走／移除";
+  } else if (next === originalQty) {
+    quickQtyPreview.textContent = `目前數量：${originalQty} ${unitLabel}（未改動）`;
+    quickQtySaveBtn.textContent = "儲存";
+  } else {
+    const diff = roundQty(next - originalQty);
+    const diffText = diff > 0 ? `+${diff}` : String(diff).replace("-", "−");
+    quickQtyPreview.textContent = `原本 ${originalQty} → ${next} ${unitLabel}（${diffText}）`;
+    quickQtyPreview.classList.add("is-changed");
+    quickQtySaveBtn.textContent = "儲存";
+  }
+}
+
+async function saveQuickQty() {
+  if (!quickQtyState || quickQtyState.currentQty === null) return;
+  const { itemId, originalQty, unitLabel } = quickQtyState;
+  const nextQty = Math.max(0, roundQty(quickQtyState.currentQty));
+
+  const latest = inventory.find((x) => x.id === itemId);
+  if (!latest) {
+    closeQuickQtyModal();
+    showToast("呢樣食材可能已被屋企人刪除或用完");
+    return;
+  }
+
+  if (nextQty === roundQty(Number(latest.qty))) {
+    closeQuickQtyModal();
+    return;
+  }
+
+  quickQtySaveBtn.disabled = true;
+  quickQtyCancelBtn.disabled = true;
+  quickQtyEditBtn.disabled = true;
+  try {
+    if (nextQty === 0) {
+      if (isCloudEnabled()) {
+        const data = await apiRequest(`/api/items/${encodeURIComponent(itemId)}`, {
+          method: "DELETE"
+        });
+        applyCloudState(data.state);
+      } else {
+        inventory = inventory.filter((x) => x.id !== itemId);
+        saveJson(STORAGE_KEY, inventory);
+        renderFridge();
+        renderRecommendations();
+        if (lastAiResponse) renderAiResponse(lastAiResponse);
+      }
+      closeQuickQtyModal();
+      showToast(`已拎走「${latest.name}」`);
+    } else {
+      const updatedItem = { ...latest, qty: nextQty };
+      if (isCloudEnabled()) {
+        const data = await apiRequest(`/api/items/${encodeURIComponent(itemId)}`, {
+          method: "PUT",
+          body: { item: updatedItem }
+        });
+        applyCloudState(data.state);
+      } else {
+        const idx = inventory.findIndex((x) => x.id === itemId);
+        if (idx !== -1) {
+          const prev = inventory[idx];
+          inventory[idx] = updatedItem;
+          const ok = saveJson(STORAGE_KEY, inventory, "儲存空間已滿，請縮減自定圖片數量");
+          if (!ok) {
+            inventory[idx] = prev;
+            return;
+          }
+        }
+        renderFridge();
+        renderRecommendations();
+        if (lastAiResponse) renderAiResponse(lastAiResponse);
+      }
+      closeQuickQtyModal();
+      showToast(`已更新「${latest.name}」：${originalQty} → ${nextQty} ${unitLabel}`);
+    }
+  } catch (err) {
+    showToast((err && err.message) || "更新數量失敗，請稍後再試");
+  } finally {
+    quickQtySaveBtn.disabled = false;
+    quickQtyCancelBtn.disabled = false;
+    quickQtyEditBtn.disabled = false;
+  }
+}
+
+if (quickQtyBackdrop) quickQtyBackdrop.addEventListener("click", closeQuickQtyModal);
+if (quickQtyClose) quickQtyClose.addEventListener("click", closeQuickQtyModal);
+if (quickQtyCancelBtn) quickQtyCancelBtn.addEventListener("click", closeQuickQtyModal);
+if (quickQtySaveBtn) quickQtySaveBtn.addEventListener("click", saveQuickQty);
+if (quickQtyEditBtn) {
+  quickQtyEditBtn.addEventListener("click", () => {
+    if (!quickQtyState) return;
+    const latest = inventory.find((x) => x.id === quickQtyState.itemId);
+    closeQuickQtyModal();
+    if (latest) openItemModal(latest);
+    else showToast("呢樣食材已經唔喺庫存入面");
+  });
+}
+if (quickQtyMinusBtn) {
+  quickQtyMinusBtn.addEventListener("click", () => {
+    if (!quickQtyState) return;
+    const base = quickQtyState.currentQty === null ? 0 : quickQtyState.currentQty;
+    const next = Math.max(0, roundQty(base - quickQtyState.step));
+    quickQtyState.currentQty = next;
+    quickQtyInput.value = String(next);
+    syncQuickQtyPreview();
+  });
+}
+if (quickQtyPlusBtn) {
+  quickQtyPlusBtn.addEventListener("click", () => {
+    if (!quickQtyState) return;
+    const base = quickQtyState.currentQty === null ? 0 : quickQtyState.currentQty;
+    const next = roundQty(base + quickQtyState.step);
+    quickQtyState.currentQty = next;
+    quickQtyInput.value = String(next);
+    syncQuickQtyPreview();
+  });
+}
+if (quickQtyInput) {
+  quickQtyInput.addEventListener("input", () => {
+    if (!quickQtyState) return;
+    const raw = quickQtyInput.value.trim();
+    if (raw === "") {
+      quickQtyState.currentQty = null;
+      syncQuickQtyPreview();
+      return;
+    }
+    const parsed = parseFloat(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      quickQtyState.currentQty = null;
+    } else {
+      quickQtyState.currentQty = roundQty(parsed);
+    }
+    syncQuickQtyPreview();
+  });
+  quickQtyInput.addEventListener("blur", () => {
+    if (!quickQtyState) return;
+    const val = quickQtyState.currentQty === null ? 0 : Math.max(0, roundQty(quickQtyState.currentQty));
+    quickQtyState.currentQty = val;
+    quickQtyInput.value = String(val);
+    syncQuickQtyPreview();
+  });
+}
+
+// 長按 + 短撳事件（支援手機滑動取消、熄系統長按選單、防重複觸發 click）
+function attachLongPress(btn, item) {
+  let pressTimer = null;
+  let startX = 0;
+  let startY = 0;
+  let triggered = false;
+  let suppressClickUntil = 0;
+  let listening = false;
+
+  const onDocMove = (e) => {
+    if (!pressTimer) return;
+    const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+    if (dist > LONG_PRESS_MOVE_PX) {
+      clearPress();
+    }
+  };
+
+  const onDocEnd = () => {
+    if (triggered) {
+      suppressClickUntil = Date.now() + 500;
+      triggered = false;
+    }
+    clearPress();
+  };
+
+  function clearPress() {
+    if (pressTimer) {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+    btn.classList.remove("is-pressing");
+    if (listening) {
+      document.removeEventListener("pointermove", onDocMove);
+      document.removeEventListener("pointerup", onDocEnd);
+      document.removeEventListener("pointercancel", onDocEnd);
+      listening = false;
+    }
+  }
+
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!e.isPrimary) {
+      clearPress();
+      return;
+    }
+    clearPress();
+    triggered = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    btn.classList.add("is-pressing");
+
+    listening = true;
+    document.addEventListener("pointermove", onDocMove, { passive: true });
+    document.addEventListener("pointerup", onDocEnd);
+    document.addEventListener("pointercancel", onDocEnd);
+
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      triggered = true;
+      suppressClickUntil = Date.now() + 600;
+      btn.classList.remove("is-pressing");
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(20);
+        } catch (err) {}
+      }
+      const latest = inventory.find((x) => x.id === item.id);
+      if (latest) openQuickQtyModal(latest);
+    }, LONG_PRESS_MS);
+  });
+
+  btn.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+  });
+
+  btn.addEventListener("click", (e) => {
+    if (e.detail !== 0 && (triggered || Date.now() < suppressClickUntil)) {
+      e.preventDefault();
+      e.stopPropagation();
+      triggered = false;
+      return;
+    }
+    const latest = inventory.find((x) => x.id === item.id) || item;
+    openItemModal(latest);
+  });
 }
 
 // 收合式公仔選擇器
@@ -1049,6 +1451,7 @@ document.addEventListener("keydown", (e) => {
   else if (presetModal && !presetModal.classList.contains("hidden")) closePresetModal();
   else if (aiSettingsModal && !aiSettingsModal.classList.contains("hidden")) closeAiSettingsModal();
   else if (recipeDetailModal && !recipeDetailModal.classList.contains("hidden")) closeRecipeDetailModal();
+  else if (quickQtyModal && !quickQtyModal.classList.contains("hidden")) closeQuickQtyModal();
   else if (itemModal && !itemModal.classList.contains("hidden")) {
     if (emojiPickerPanel && !emojiPickerPanel.classList.contains("hidden")) setEmojiPickerOpen(false);
     else if (expiryPickerPanel && !expiryPickerPanel.classList.contains("hidden")) setExpiryPickerOpen(false);
@@ -1192,6 +1595,7 @@ presetSelect.addEventListener("change", () => {
   itemCategoryInput.value = normalizeCategoryKey(preset.cat);
   itemUnitInput.value = preset.unit || "份";
   syncUnitSelect(itemUnitInput, itemUnitPreset);
+  syncItemQtyStepper();
   categoryTouched = true;
   currentCustomImg = "";
   if (preset.emoji) {
@@ -2174,7 +2578,7 @@ function renderRecipeDetailContent(ctx) {
     chip.className = `recipe-ing-chip ${isExp ? "is-expired" : "is-miss"}`;
     chip.textContent = isExp
       ? `⚠ ${m.label}（已過期 ${Math.abs(m.expiredDays)} 日）`
-      : `欠：${m.label}`;
+      : `缺少：${m.label}`;
     chipWrap.appendChild(chip);
   });
 
@@ -2839,6 +3243,7 @@ function openItemModal(item) {
   }
 
   syncUnitSelect(itemUnitInput, itemUnitPreset);
+  syncItemQtyStepper();
   syncExpiryPresetActive();
   updateSubmitLabel();
   renderIconPreview();
@@ -2947,7 +3352,7 @@ function fillShelf(container, items) {
       btn.appendChild(tagEl);
     }
 
-    btn.addEventListener("click", () => openItemModal(item));
+    attachLongPress(btn, item);
     container.appendChild(btn);
   });
 }
