@@ -824,7 +824,7 @@ async function syncFromCloud({ silent = false, offerImportIfEmpty = false } = {}
       return true;
     } catch (err) {
       const msg = (err && err.message) || "同步失敗";
-      setSyncStatus("同步失敗", "err", ⚠️ 同步失敗：${msg});
+      setSyncStatus("同步失敗", "err", `⚠️ 同步失敗：${msg}`);
       if (!silent) showToast(msg);
       return false;
     } finally {
