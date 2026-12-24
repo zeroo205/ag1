@@ -1,5 +1,5 @@
 /* =========================================================
-   煮乜好・小雪櫃（完整對齊原本 index.html 結構）
+   煮乜好・小雪櫃
    ========================================================= */
 
 :root {
@@ -40,6 +40,10 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+body.modal-open {
+  overflow: hidden;
+}
+
 .hidden {
   display: none !important;
 }
@@ -52,6 +56,50 @@ body {
     max(12px, env(safe-area-inset-right))
     max(28px, env(safe-area-inset-bottom))
     max(12px, env(safe-area-inset-left));
+}
+
+/* 家庭雲端同步列 */
+.cloud-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #d5e3ec;
+}
+
+.sync-status-text {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-status-text.ok { color: #15803d; }
+.sync-status-text.err { color: #b91c1c; }
+
+.sync-refresh-btn {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sync-refresh-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* 室溫儲物櫃 */
@@ -85,16 +133,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.fridge-top-bar {
-  text-align: center;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #3b6f86;
-  background: rgba(255, 255, 255, 0.7);
-  border-radius: 999px;
-  padding: 4px 10px;
 }
 
 .shelf {
@@ -152,12 +190,13 @@ body {
   background: rgba(255, 255, 255, 0.6);
 }
 
-/* 中間腰線：左 Memo 紙 + 右 冰箱貼 */
+/* 中間腰線：左 Memo 便條紙 + 右 圓形立體冰箱貼 */
 .memo-divider {
   display: flex;
-  align-items: stretch;
-  gap: 10px;
-  padding: 6px 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 6px;
   border-top: 3px solid #cbe2ee;
   border-bottom: 3px solid #cbe2ee;
 }
@@ -169,95 +208,177 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 12px 12px 10px;
-  border: 1.5px solid #e7cf75;
-  border-radius: 6px 12px 10px 8px;
-  background: linear-gradient(180deg, #fffde2 0%, #fef3ad 100%);
-  color: #463509;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 14px 12px;
+  border: 1px solid #e6cd68;
+  border-radius: 3px 3px 18px 3px / 3px 3px 8px 3px;
+  background-color: #fff8be;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 21px,
+      rgba(196, 160, 56, 0.22) 21px,
+      rgba(196, 160, 56, 0.22) 22px
+    ),
+    linear-gradient(180deg, #fffbd1 0%, #fef09e 100%);
+  color: #4a370a;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 3px 8px rgba(120, 90, 12, 0.14);
+  transform: rotate(-1.6deg);
+  box-shadow:
+    2px 8px 14px -6px rgba(92, 66, 8, 0.34),
+    -1px 3px 6px -2px rgba(92, 66, 8, 0.14),
+    0 1px 2px rgba(92, 66, 8, 0.1),
+    inset 0 -8px 14px -10px rgba(180, 134, 18, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.memo-pad::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 16px;
+  border-bottom-right-radius: 18px 8px;
+  background: linear-gradient(
+    320deg,
+    rgba(168, 128, 18, 0.18) 0%,
+    rgba(168, 128, 18, 0.08) 46%,
+    transparent 48%
+  );
+  pointer-events: none;
+}
+
+.memo-pad:hover {
+  transform: rotate(-0.5deg) translateY(-1px);
+}
+
+.memo-pad:active {
+  transform: rotate(-0.5deg) scale(0.98);
 }
 
 .memo-tape {
   position: absolute;
-  top: -6px;
+  top: -8px;
   left: 50%;
-  transform: translateX(-50%) rotate(-2deg);
-  width: 44px;
-  height: 11px;
-  background: rgba(255, 255, 255, 0.68);
-  border: 1px solid rgba(180, 160, 100, 0.35);
-  border-radius: 2px;
+  transform: translateX(-50%) rotate(-3deg);
+  width: 56px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.74);
+  border-left: 1px dashed rgba(180, 165, 120, 0.5);
+  border-right: 1px dashed rgba(180, 165, 120, 0.5);
+  border-top: 1px solid rgba(200, 188, 148, 0.35);
+  border-bottom: 1px solid rgba(200, 188, 148, 0.35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  border-radius: 1px;
+  pointer-events: none;
 }
 
 .memo-title {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 800;
+  color: #3f2f08;
+  line-height: 1.25;
 }
 
 .memo-summary {
-  font-size: 0.75rem;
-  color: #7c5f14;
+  width: 100%;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.memo-cta {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #9a6b06;
-  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #705310;
+  line-height: 1.42;
+  white-space: pre-line;
+  overflow: visible;
+  text-overflow: unset;
+  overflow-wrap: break-word;
+  padding-right: 8px;
 }
 
 .magnet-btn {
   position: relative;
-  flex: 0 0 112px;
+  flex: 0 0 92px;
+  width: 92px;
+  height: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 10px 8px;
-  border: 2px solid #ea580c;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fb923c 0%, #f97316 100%);
+  padding: 8px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, #fdba74 0%, #fb923c 38%, #ea580c 100%);
   color: #ffffff;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+  transform: rotate(4deg);
+  box-shadow:
+    0 5px 0 #c2410c,
+    0 9px 16px rgba(15, 23, 42, 0.24),
+    inset 0 2px 5px rgba(255, 255, 255, 0.45);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
-.magnet-btn:active,
-.memo-pad:active,
-.food-sprite:active {
-  transform: scale(0.97);
+.magnet-btn::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 16px;
+  width: 44px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 100%);
+  transform: rotate(-16deg);
+  pointer-events: none;
+}
+
+.magnet-btn:hover {
+  transform: rotate(1deg) translateY(-1px);
+  box-shadow:
+    0 6px 0 #c2410c,
+    0 11px 18px rgba(15, 23, 42, 0.28),
+    inset 0 2px 5px rgba(255, 255, 255, 0.45);
+}
+
+.magnet-btn:active {
+  transform: rotate(2deg) translateY(3px);
+  box-shadow:
+    0 2px 0 #c2410c,
+    0 4px 8px rgba(15, 23, 42, 0.22),
+    inset 0 2px 4px rgba(255, 255, 255, 0.35);
 }
 
 .magnet-icon {
-  font-size: 1.45rem;
+  font-size: 1.55rem;
   line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(124, 45, 18, 0.35));
 }
 
 .magnet-text {
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
   white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(124, 45, 18, 0.4);
 }
 
 .magnet-dot {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 13px;
-  height: 13px;
+  top: 0;
+  right: 0;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: #ef4444;
-  border: 2px solid #ffffff;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+  z-index: 2;
 }
 
 /* 食物公仔 */
@@ -276,6 +397,15 @@ body {
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
+}
+
+.food-sprite:active {
+  transform: scale(0.97);
+}
+
+.food-sprite.fresh {
+  background: #f8fdf9;
+  border-color: #86efac;
 }
 
 .food-qty {
@@ -329,6 +459,44 @@ body {
   background: #d97706;
 }
 
+.food-sprite.due-today {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+
+.food-sprite.due-today .food-qty {
+  background: #dc2626;
+}
+
+.food-sprite.expired {
+  background: #e5e7eb;
+  border-color: #9ca3af;
+  color: #6b7280;
+  animation: none;
+}
+
+.food-sprite.expired .food-emoji,
+.food-sprite.expired .food-custom-img {
+  filter: grayscale(100%);
+  opacity: 0.65;
+}
+
+.food-sprite.expired .food-name { color: #6b7280; }
+.food-sprite.expired .food-qty { background: #6b7280; color: #f9fafb; }
+
+.food-expiry-tag {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.food-expiry-tag.is-expired { background: #d1d5db; color: #374151; }
+.food-expiry-tag.is-today { background: #fee2e2; color: #b91c1c; }
+
 /* 底部圖例 */
 .legend {
   display: flex;
@@ -357,7 +525,7 @@ body {
 .dot-danger { background: #ef4444; }
 .dot-expired { background: #9ca3af; }
 
-/* 彈窗（Modal） */
+/* 彈窗（Modal）與層級 */
 .modal {
   position: fixed;
   inset: 0;
@@ -371,6 +539,11 @@ body {
     max(12px, env(safe-area-inset-bottom))
     max(12px, env(safe-area-inset-left));
 }
+
+.modal-layer-1 { z-index: 110; }
+.modal-layer-2 { z-index: 120; }
+.modal-layer-3 { z-index: 130; }
+.modal-layer-4 { z-index: 140; }
 
 .modal-backdrop {
   position: fixed;
@@ -403,7 +576,7 @@ body {
   top: 0;
   z-index: 3;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
   margin: 0 -16px 12px;
@@ -425,6 +598,7 @@ body {
 }
 
 .icon-close-btn {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -440,12 +614,6 @@ body {
   margin: 0 0 10px;
   font-size: 0.85rem;
   color: #475569;
-}
-
-.hint {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--muted);
 }
 
 .modal-actions {
@@ -612,6 +780,17 @@ body {
   white-space: pre-wrap;
 }
 
+.ai-expired-banner {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  color: #4b5563;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-bottom: 2px;
+}
+
 /* 食譜區塊與徽章 */
 .section-header {
   display: flex;
@@ -638,10 +817,30 @@ body {
   border-radius: 13px;
   border: 1.5px solid var(--border);
   background: #ffffff;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.recipe-card.is-clickable {
+  cursor: pointer;
+}
+
+.recipe-card.is-clickable:hover {
+  border-color: #94a3b8;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+.recipe-card.is-clickable:active {
+  transform: scale(0.99);
 }
 
 .recipe-card.due-today { border-color: #f87171; background: #fef2f2; }
 .recipe-card.urgent { border-color: #fbbf24; background: #fffbeb; }
+
+.recipe-card.has-expired,
+.recipe-card.ai-recipe-card.has-expired {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
 
 .recipe-top {
   display: flex;
@@ -673,6 +872,7 @@ body {
 
 .badge-accent { background: #fef3c7; color: #b45309; }
 .badge-today { background: #fee2e2; color: #b91c1c; }
+.badge-expired { background: #e5e7eb; color: #4b5563; }
 
 .ing-group {
   font-size: 0.83rem;
@@ -681,6 +881,224 @@ body {
 
 .ing-have strong { color: #15803d; }
 .ing-miss strong { color: #b45309; }
+
+.recipe-card-hint {
+  margin: 6px 0 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #0369a1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.recipe-card-meta {
+  font-weight: 600;
+  color: #64748b;
+}
+
+.recipe-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.recipe-cook-btn { flex: 1 1 150px; }
+.btn-save-recipe,
+.btn-remove-recipe { flex: 0 0 auto; white-space: nowrap; }
+
+.btn-save-recipe.is-saved {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.saved-recipes-empty {
+  padding: 16px 12px;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 食譜詳細煮法彈窗 */
+.recipe-detail-head {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.recipe-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 14px;
+}
+
+.recipe-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipe-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.recipe-detail-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.recipe-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.recipe-detail-section h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.recipe-ing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipe-ing-chip {
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.recipe-ing-chip.is-have {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.recipe-ing-chip.is-soon {
+  background: #fffbeb;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+
+.recipe-ing-chip.is-today {
+  background: #fef2f2;
+  border-color: #f87171;
+  color: #b91c1c;
+}
+
+.recipe-ing-chip.is-expired {
+  background: #e5e7eb;
+  border-color: #9ca3af;
+  color: #374151;
+}
+
+.recipe-ing-chip.is-miss {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.recipe-seasoning-list {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.recipe-steps-list {
+  list-style: none;
+  counter-reset: recipe-step;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recipe-steps-list li {
+  counter-increment: recipe-step;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #1f2937;
+}
+
+.recipe-steps-list li::before {
+  content: counter(recipe-step);
+  flex: 0 0 22px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.recipe-steps-empty {
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px dashed #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.recipe-tip-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.recipe-detail-footer {
+  position: sticky;
+  bottom: -16px;
+  z-index: 3;
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 0 -16px -16px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--border);
+}
 
 /* 表單與公仔編輯器 */
 .item-form {
@@ -734,6 +1152,90 @@ body {
   min-width: 0;
 }
 
+/* 單位輸入＋原生下拉 Preset 組合 */
+.unit-combo {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+.item-form .unit-combo input[type="text"],
+.preset-edit-card .unit-combo input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+}
+
+.unit-select-wrap {
+  position: relative;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cbd5e1;
+  border-top-right-radius: 9px;
+  border-bottom-right-radius: 9px;
+  background: #f1f5f9;
+  color: #334155;
+  overflow: hidden;
+}
+
+.unit-select-wrap:focus-within {
+  outline: 2px solid #0284c7;
+  outline-offset: -2px;
+}
+
+.unit-select-arrow {
+  font-size: 0.9rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.unit-select-wrap .unit-preset-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+/* 到期日快捷 Preset 按鈕 */
+.expiry-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.expiry-preset-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.expiry-preset-btn:hover {
+  background: #e2e8f0;
+}
+
+.expiry-preset-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* 可點擊收合式公仔編輯器 */
 .icon-editor {
   display: flex;
   align-items: center;
@@ -745,23 +1247,63 @@ body {
 }
 
 .icon-preview {
-  width: 52px;
-  height: 52px;
+  position: relative;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
-  border-radius: 12px;
-  border: 1.5px dashed #cbd5e1;
+  padding: 0;
+  border-radius: 13px;
+  border: 1.5px dashed #94a3b8;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.85rem;
+  font-size: 1.9rem;
   overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
 }
 
-.icon-preview img {
+.icon-preview:hover,
+.icon-preview[aria-expanded="true"] {
+  border-style: solid;
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+.icon-preview:active {
+  transform: scale(0.96);
+}
+
+.icon-preview-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.icon-preview-content img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.icon-preview-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  font-size: 0.62rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .icon-controls {
@@ -792,11 +1334,35 @@ body {
   cursor: pointer;
 }
 
+.mini-action-btn[aria-expanded="true"] {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+
+.emoji-picker-panel {
+  margin-top: 2px;
+  padding: 8px;
+  border-radius: 11px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+}
+
+.emoji-picker-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #0369a1;
+  margin-bottom: 6px;
+}
+
 .emoji-palette {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
-  margin-top: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
 }
 
 .emoji-pick-btn {
@@ -804,9 +1370,14 @@ body {
   padding: 0;
   border-radius: 7px;
   border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  font-size: 1.15rem;
+  background: #ffffff;
+  font-size: 1.18rem;
   cursor: pointer;
+}
+
+.emoji-pick-btn:active {
+  transform: scale(0.92);
+  background: #e0f2fe;
 }
 
 .remember-row {
@@ -977,7 +1548,7 @@ body {
 .deduct-checkbox {
   width: 17px;
   height: 17px;
-  accent-color: var(--primary, #16a34a);
+  accent-color: var(--primary);
   cursor: pointer;
 }
 
@@ -1056,106 +1627,12 @@ body {
 }
 
 .deduct-chip.active {
-  background: var(--primary, #16a34a);
-  border-color: var(--primary, #16a34a);
+  background: var(--primary);
+  border-color: var(--primary);
   color: #ffffff;
   font-weight: 600;
 }
 
-/* 雪櫃食材：今日到期（紅）vs 已過期（灰） */
-.food-sprite.due-today {
-  background: #fef2f2;
-  border-color: #ef4444;
-}
-
-.food-sprite.due-today .food-qty {
-  background: #dc2626;
-}
-
-.food-sprite.expired {
-  background: #e5e7eb;
-  border-color: #9ca3af;
-  color: #6b7280;
-  animation: none;
-}
-
-.food-sprite.expired .food-emoji,
-.food-sprite.expired .food-custom-img {
-  filter: grayscale(100%);
-  opacity: 0.65;
-}
-
-.food-sprite.expired .food-name { color: #6b7280; }
-.food-sprite.expired .food-qty { background: #6b7280; color: #f9fafb; }
-
-.food-expiry-tag {
-  margin-top: 2px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.food-expiry-tag.is-expired { background: #d1d5db; color: #374151; }
-.food-expiry-tag.is-today { background: #fee2e2; color: #b91c1c; }
-
-/* AI 結果頂部已過期總提醒條 */
-.ai-expired-banner {
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: #f3f4f6;
-  border: 1px solid #d1d5db;
-  color: #4b5563;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  margin-bottom: 10px;
-}
-
-/* 卡片已過期標籤、提示與底色 */
-.badge-expired { background: #e5e7eb; color: #4b5563; }
-
-.recipe-card.has-expired,
-.recipe-card.ai-recipe-card.has-expired {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-}
-
-.expired-card-note {
-  margin: -3px 0 9px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  background: #e5e7eb;
-  color: #374151;
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-
-/* 卡片底部按鈕列（扣庫存 + 加入食譜 / 移除） */
-.recipe-actions { display: flex; gap: 7px; flex-wrap: wrap; }
-.recipe-cook-btn { flex: 1 1 150px; }
-.btn-save-recipe,
-.btn-remove-recipe { flex: 0 0 auto; white-space: nowrap; }
-
-.btn-save-recipe.is-saved {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #166534;
-}
-
-.saved-recipes-empty {
-  padding: 16px 12px;
-  border-radius: 12px;
-  border: 1px dashed #cbd5e1;
-  background: #f8fafc;
-  color: #64748b;
-  font-size: 0.86rem;
-  line-height: 1.5;
-  text-align: center;
-}
-
-/* 扣庫存彈窗內嘅到期／過期標籤 */
 .deduct-expiry-tag {
   padding: 1px 6px;
   border-radius: 999px;
@@ -1167,13 +1644,25 @@ body {
 .deduct-expiry-tag.is-expired { background: #e5e7eb; color: #4b5563; }
 .deduct-expiry-tag.is-today { background: #fee2e2; color: #b91c1c; }
 
+.cloud-import-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+  display: flex;
+  justify-content: center;
+}
+
+.cloud-import-box .btn {
+  width: 100%;
+}
+
 /* 提示訊息 */
 .toast {
   position: fixed;
   left: 50%;
   bottom: max(18px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 200;
+  z-index: 300;
   max-width: calc(100vw - 28px);
   padding: 9px 15px;
   border-radius: 999px;
@@ -1183,212 +1672,6 @@ body {
   font-weight: 600;
   text-align: center;
   pointer-events: none;
-}
-
-/* =========================================================
-   補丁：Memo 便條紙 + 圓形冰箱貼 + 完整顯示摘要 + 收起卡底 hint
-   ========================================================= */
-
-.memo-divider {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 13px 6px;
-  border-top: 3px solid #cbe2ee;
-  border-bottom: 3px solid #cbe2ee;
-}
-
-/* 買餸 Memo 紙（便條紙 + 橫線 + 膠紙 + 微微斜擺） */
-.memo-pad {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 4px;
-  padding: 16px 14px 12px;
-  border: 1px solid #e6cd68;
-  border-radius: 3px 3px 18px 3px / 3px 3px 8px 3px;
-  background-color: #fff8be;
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0px,
-      transparent 21px,
-      rgba(196, 160, 56, 0.22) 21px,
-      rgba(196, 160, 56, 0.22) 22px
-    ),
-    linear-gradient(180deg, #fffbd1 0%, #fef09e 100%);
-  color: #4a370a;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transform: rotate(-1.6deg);
-  box-shadow:
-    2px 8px 14px -6px rgba(92, 66, 8, 0.34),
-    -1px 3px 6px -2px rgba(92, 66, 8, 0.14),
-    0 1px 2px rgba(92, 66, 8, 0.1),
-    inset 0 -8px 14px -10px rgba(180, 134, 18, 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.memo-pad::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 22px;
-  height: 16px;
-  border-bottom-right-radius: 18px 8px;
-  background: linear-gradient(
-    320deg,
-    rgba(168, 128, 18, 0.18) 0%,
-    rgba(168, 128, 18, 0.08) 46%,
-    transparent 48%
-  );
-  pointer-events: none;
-}
-
-.memo-pad:hover {
-  transform: rotate(-0.5deg) translateY(-1px);
-}
-
-.memo-pad:active {
-  transform: rotate(-0.5deg) scale(0.98);
-}
-
-.memo-tape {
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%) rotate(-3deg);
-  width: 56px;
-  height: 16px;
-  background: rgba(255, 255, 255, 0.74);
-  border-left: 1px dashed rgba(180, 165, 120, 0.5);
-  border-right: 1px dashed rgba(180, 165, 120, 0.5);
-  border-top: 1px solid rgba(200, 188, 148, 0.35);
-  border-bottom: 1px solid rgba(200, 188, 148, 0.35);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  border-radius: 1px;
-  pointer-events: none;
-}
-
-.memo-title {
-  font-size: 0.94rem;
-  font-weight: 800;
-  color: #3f2f08;
-  line-height: 1.25;
-}
-
-/* 允許自動換行，過期同快到期數量一定 show 曬 */
-.memo-summary {
-  width: 100%;
-  max-width: 100%;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #705310;
-  line-height: 1.42;
-  white-space: pre-line;
-  overflow: visible;
-  text-overflow: unset;
-  overflow-wrap: break-word;
-  padding-right: 8px;
-}
-
-.memo-cta {
-  display: inline-block;
-  margin-top: 2px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #9a6700;
-  border-bottom: 1.5px dotted rgba(154, 103, 0, 0.55);
-}
-
-/* 菜式推介（圓形立體光澤冰箱貼） */
-.magnet-btn {
-  position: relative;
-  flex: 0 0 92px;
-  width: 92px;
-  height: 92px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 8px;
-  border: 3px solid #ffffff;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 24%, #fdba74 0%, #fb923c 38%, #ea580c 100%);
-  color: #ffffff;
-  font-family: inherit;
-  cursor: pointer;
-  transform: rotate(4deg);
-  box-shadow:
-    0 5px 0 #c2410c,
-    0 9px 16px rgba(15, 23, 42, 0.24),
-    inset 0 2px 5px rgba(255, 255, 255, 0.45);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
-}
-
-.magnet-btn::before {
-  content: "";
-  position: absolute;
-  top: 7px;
-  left: 16px;
-  width: 44px;
-  height: 16px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 100%);
-  transform: rotate(-16deg);
-  pointer-events: none;
-}
-
-.magnet-btn:hover {
-  transform: rotate(1deg) translateY(-1px);
-  box-shadow:
-    0 6px 0 #c2410c,
-    0 11px 18px rgba(15, 23, 42, 0.28),
-    inset 0 2px 5px rgba(255, 255, 255, 0.45);
-}
-
-.magnet-btn:active {
-  transform: rotate(2deg) translateY(3px);
-  box-shadow:
-    0 2px 0 #c2410c,
-    0 4px 8px rgba(15, 23, 42, 0.22),
-    inset 0 2px 4px rgba(255, 255, 255, 0.35);
-}
-
-.magnet-icon {
-  font-size: 1.55rem;
-  line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(124, 45, 18, 0.35));
-}
-
-.magnet-text {
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1.15;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(124, 45, 18, 0.4);
-}
-
-.magnet-dot {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: #ef4444;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
-  z-index: 2;
 }
 
 @media (max-width: 360px) {
@@ -1403,66 +1686,7 @@ body {
   .magnet-text {
     font-size: 0.72rem;
   }
+  .emoji-palette {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
 }
-
-/* 隱藏食譜卡底部多餘警告文字框 */
-.expired-card-note {
-  display: none;
-}
-
-/* 家庭雲端同步列 */
-.cloud-sync-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid #d5e3ec;
-}
-
-.sync-status-text {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #475569;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sync-status-text.ok { color: #15803d; }
-.sync-status-text.err { color: #b91c1c; }
-
-.sync-refresh-btn {
-  flex-shrink: 0;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sync-refresh-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.cloud-import-box {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #e2e8f0;
-  display: flex;
-  justify-content: center;
-}
-
-.cloud-import-box .btn {
-  width: 100%;
-}
-
