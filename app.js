@@ -1456,7 +1456,8 @@ document.addEventListener("keydown", (e) => {
     if (emojiPickerPanel && !emojiPickerPanel.classList.contains("hidden")) setEmojiPickerOpen(false);
     else if (expiryPickerPanel && !expiryPickerPanel.classList.contains("hidden")) setExpiryPickerOpen(false);
     else closeItemModal();
-  } else if (recommendModal && !recommendModal.classList.contains("hidden")) closeRecommendModal();
+  } else if (aiInvModal && !aiInvModal.classList.contains("hidden")) closeAiInvModal();
+else if (recommendModal && !recommendModal.classList.contains("hidden")) closeRecommendModal();
 });
 
 // 雲端手動同步 + 自動切返分頁同步
@@ -3866,6 +3867,663 @@ function showToast(msg) {
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => toastEl.classList.add("hidden"), 2500);
 }
+
+// =========================================================
+// AI 快速增減庫存（純文字輸入 → 預覽確認 → 批次寫入 D1）
+// =========================================================
+const openAiInvBtn = document.getElementById("open-ai-inv-btn");
+const aiInvModal = document.getElementById("ai-inv-modal");
+const aiInvBackdrop = document.getElementById("ai-inv-backdrop");
+const aiInvCloseBtn = document.getElementById("ai-inv-close");
+const aiInvStatus = document.getElementById("ai-inv-status");
+const aiInvInput = document.getElementById("ai-inv-input");
+const aiInvClearBtn = document.getElementById("ai-inv-clear-btn");
+const aiInvParseBtn = document.getElementById("ai-inv-parse-btn");
+const aiInvError = document.getElementById("ai-inv-error");
+const aiInvResults = document.getElementById("ai-inv-results");
+const aiInvResultsCount = document.getElementById("ai-inv-results-count");
+const aiInvList = document.getElementById("ai-inv-list");
+const aiInvCancelBtn = document.getElementById("ai-inv-cancel-btn");
+const aiInvApplyBtn = document.getElementById("ai-inv-apply-btn");
+
+let aiInvDrafts = [];
+
+function updateAiInvStatus() {
+  if (!aiInvStatus) return;
+  if (aiConfig.workerUrl) {
+    aiInvStatus.textContent = "✅ 已連接家庭雲端 Worker";
+    aiInvStatus.classList.add("ready");
+  } else {
+    aiInvStatus.textContent = "⚠️ 尚未設定 Worker 網址，請先撳「🔄 同步」設定";
+    aiInvStatus.classList.remove("ready");
+  }
+}
+
+function showAiInvError(msg) {
+  if (!aiInvError) return;
+  if (!msg) {
+    aiInvError.textContent = "";
+    aiInvError.classList.add("hidden");
+    return;
+  }
+  aiInvError.textContent = msg;
+  aiInvError.classList.remove("hidden");
+}
+
+function openAiInvModal() {
+  if (!aiConfig.workerUrl) {
+    showToast("請先設定 Cloudflare Worker 網址！");
+    openAiSettingsModal();
+    return;
+  }
+  updateAiInvStatus();
+  showAiInvError("");
+  aiInvModal.classList.remove("hidden");
+  updateBodyModalLock();
+  if (isCloudEnabled() && Date.now() - lastSyncTimestamp > 3000) {
+    syncFromCloud({ silent: true, offerImportIfEmpty: false });
+  }
+}
+
+function closeAiInvModal() {
+  aiInvModal.classList.add("hidden");
+  updateBodyModalLock();
+}
+
+function getAiInvActionMeta(action) {
+  if (action === "add") return { label: "➕ 新增", cls: "is-add" };
+  if (action === "deduct") return { label: "➖ 扣減", cls: "is-deduct" };
+  if (action === "set") return { label: "✏️ 改剩", cls: "is-set" };
+  return { label: "🗑️ 移除", cls: "is-remove" };
+}
+
+function getAiInvTargetItem(targetId) {
+  return inventory.find((x) => x.id === targetId) || null;
+}
+
+function validateAiInvDraft(d) {
+  if (!d.checked) return { ok: true, skipped: true };
+  if (d.action === "add") {
+    if (!String(d.name || "").trim()) return { ok: false, reason: "缺少食材名稱" };
+    if (!Number.isFinite(Number(d.qty)) || Number(d.qty) <= 0) return { ok: false, reason: "數量必須大於 0" };
+    if (!d.expiry) return { ok: false, reason: "請揀到期日" };
+    return { ok: true };
+  }
+  const target = getAiInvTargetItem(d.targetId);
+  if (!target) return { ok: false, reason: "請先揀對應食材" };
+  if (d.action === "deduct") {
+    if (!Number.isFinite(Number(d.qty)) || Number(d.qty) <= 0) return { ok: false, reason: "扣減數量必須大於 0" };
+  } else if (d.action === "set") {
+    if (!Number.isFinite(Number(d.qty)) || Number(d.qty) < 0) return { ok: false, reason: "剩餘數量須為 0 或以上" };
+  }
+  return { ok: true };
+}
+
+function updateAiInvApplySummary() {
+  const checked = aiInvDrafts.filter((d) => d.checked);
+  const invalid = checked.filter((d) => !validateAiInvDraft(d).ok);
+  aiInvResultsCount.textContent = `拆解出 ${aiInvDrafts.length} 項變動（已揀 ${checked.length} 項）`;
+  aiInvApplyBtn.disabled = checked.length === 0 || invalid.length > 0;
+  if (checked.length === 0) {
+    aiInvApplyBtn.textContent = "確認套用（0 項）";
+  } else if (invalid.length > 0) {
+    aiInvApplyBtn.textContent = `尚有 ${invalid.length} 項待確認`;
+  } else {
+    aiInvApplyBtn.textContent = `確認套用（${checked.length} 項）`;
+  }
+}
+
+function renderAiInvDrafts() {
+  aiInvList.innerHTML = "";
+  if (aiInvDrafts.length === 0) {
+    aiInvResults.classList.add("hidden");
+    updateAiInvApplySummary();
+    return;
+  }
+
+  aiInvDrafts.forEach((draft, idx) => {
+    const card = document.createElement("div");
+    const meta = getAiInvActionMeta(draft.action);
+    card.className = `ai-inv-card ${meta.cls}${draft.checked ? "" : " is-skipped"}`;
+
+    const head = document.createElement("div");
+    head.className = "ai-inv-card-head";
+
+    const chkLabel = document.createElement("label");
+    chkLabel.className = "ai-inv-chk-label";
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.checked = draft.checked;
+    const badge = document.createElement("span");
+    badge.className = `ai-inv-badge ${meta.cls}`;
+    badge.textContent = meta.label;
+    chkLabel.appendChild(chk);
+    chkLabel.appendChild(badge);
+    head.appendChild(chkLabel);
+
+    if (draft.action !== "add") {
+      const actionSel = document.createElement("select");
+      actionSel.className = "ai-inv-mini-select";
+      [
+        { v: "deduct", t: "扣減" },
+        { v: "set", t: "改剩" },
+        { v: "remove", t: "移除" }
+      ].forEach((optDef) => {
+        const opt = document.createElement("option");
+        opt.value = optDef.v;
+        opt.textContent = optDef.t;
+        if (draft.action === optDef.v) opt.selected = true;
+        actionSel.appendChild(opt);
+      });
+      actionSel.addEventListener("change", () => {
+        draft.action = actionSel.value;
+        const target = getAiInvTargetItem(draft.targetId);
+        if (draft.action === "deduct" && (draft.qty === null || draft.qty <= 0)) {
+          draft.qty = target ? Math.min(roundQty(Number(target.qty)), getDeductStep(target.unit)) : 1;
+        } else if (draft.action === "set" && target && draft.qty === 0 && draft.prevAction === "remove") {
+          draft.qty = roundQty(Number(target.qty));
+        }
+        draft.prevAction = draft.action;
+        renderAiInvDrafts();
+      });
+      head.appendChild(actionSel);
+    }
+
+    card.appendChild(head);
+
+    const body = document.createElement("div");
+    body.className = "ai-inv-card-body";
+    const previewEl = document.createElement("div");
+    previewEl.className = "ai-inv-preview";
+
+    const warnEl = document.createElement("div");
+    warnEl.className = "dup-option-warn hidden";
+
+    if (draft.action === "add") {
+      const row1 = document.createElement("div");
+      row1.className = "ai-inv-grid";
+
+      const nameIn = document.createElement("input");
+      nameIn.type = "text";
+      nameIn.className = "ai-inv-field";
+      nameIn.value = draft.name;
+      nameIn.placeholder = "食材名稱";
+
+      const catSel = document.createElement("select");
+      catSel.className = "ai-inv-field";
+      CAT_ORDER.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c.key;
+        opt.textContent = c.label;
+        if (normalizeCategoryKey(draft.category) === c.key) opt.selected = true;
+        catSel.appendChild(opt);
+      });
+
+      row1.appendChild(nameIn);
+      row1.appendChild(catSel);
+      body.appendChild(row1);
+
+      const row2 = document.createElement("div");
+      row2.className = "ai-inv-qty-row";
+
+      const stepper = document.createElement("div");
+      stepper.className = "deduct-stepper";
+      const minusBtn = document.createElement("button");
+      minusBtn.type = "button";
+      minusBtn.className = "deduct-step-btn";
+      minusBtn.textContent = "−";
+      const qtyIn = document.createElement("input");
+      qtyIn.type = "number";
+      qtyIn.min = "0.01";
+      qtyIn.step = "any";
+      qtyIn.inputMode = "decimal";
+      qtyIn.className = "deduct-qty-input";
+      qtyIn.value = String(draft.qty);
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.className = "deduct-step-btn";
+      plusBtn.textContent = "+";
+      stepper.appendChild(minusBtn);
+      stepper.appendChild(qtyIn);
+      stepper.appendChild(plusBtn);
+
+      const unitIn = document.createElement("input");
+      unitIn.type = "text";
+      unitIn.className = "ai-inv-unit-input";
+      unitIn.value = draft.unit || "份";
+      unitIn.placeholder = "單位";
+
+      const expIn = document.createElement("input");
+      expIn.type = "date";
+      expIn.className = "ai-inv-field ai-inv-date";
+      expIn.value = draft.expiry || defaultExpiryStr();
+
+      row2.appendChild(stepper);
+      row2.appendChild(unitIn);
+      row2.appendChild(expIn);
+      body.appendChild(row2);
+
+      const dupWrap = document.createElement("div");
+      dupWrap.className = "ai-inv-dup-wrap";
+      const dupSel = document.createElement("select");
+      dupSel.className = "ai-inv-field ai-inv-target-sel";
+      dupWrap.appendChild(dupSel);
+      body.appendChild(dupWrap);
+
+      const syncAddState = () => {
+        const matches = findDuplicateItems(draft.name);
+        dupSel.innerHTML = "";
+        if (matches.length === 0) {
+          draft.mergeTargetId = "";
+          dupWrap.classList.add("hidden");
+        } else {
+          dupWrap.classList.remove("hidden");
+          const newOpt = document.createElement("option");
+          newOpt.value = "";
+          newOpt.textContent = "處理方式：另開新格（保留新到期日）";
+          dupSel.appendChild(newOpt);
+          matches.forEach((m) => {
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.textContent = `併入現有：${m.name} ×${m.qty}${m.unit || "份"}（${m.expiry || "無到期日"}）`;
+            dupSel.appendChild(opt);
+          });
+          if (!matches.some((m) => m.id === draft.mergeTargetId)) draft.mergeTargetId = "";
+          dupSel.value = draft.mergeTargetId;
+        }
+
+        const mergeTarget = draft.mergeTargetId ? getAiInvTargetItem(draft.mergeTargetId) : null;
+        if (mergeTarget && (mergeTarget.unit || "份") !== (draft.unit || "份")) {
+          warnEl.textContent = `⚠️ 單位唔同：現有「${mergeTarget.unit || "份"}」、新輸入「${draft.unit || "份"}」，合併會直接相加數字`;
+          warnEl.classList.remove("hidden");
+        } else {
+          warnEl.classList.add("hidden");
+        }
+
+        const v = validateAiInvDraft(draft);
+        previewEl.className = "ai-inv-preview";
+        if (!draft.checked) {
+          previewEl.textContent = "已跳過（唔會寫入）";
+        } else if (!v.ok) {
+          previewEl.textContent = `⚠️ ${v.reason}`;
+          previewEl.classList.add("is-error");
+        } else if (mergeTarget) {
+          const nextQty = roundQty(Number(mergeTarget.qty) + Number(draft.qty));
+          previewEl.textContent = `併入後：${mergeTarget.qty} → ${nextQty} ${mergeTarget.unit || "份"}`;
+        } else {
+          previewEl.textContent = `新增一格：${draft.name} ×${draft.qty} ${draft.unit || "份"}・到期 ${draft.expiry}`;
+        }
+        updateAiInvApplySummary();
+      };
+
+      nameIn.addEventListener("input", () => {
+        draft.name = nameIn.value.trim();
+        syncAddState();
+      });
+      catSel.addEventListener("change", () => {
+        draft.category = catSel.value;
+        syncAddState();
+      });
+      unitIn.addEventListener("input", () => {
+        draft.unit = unitIn.value.trim() || "份";
+        syncAddState();
+      });
+      expIn.addEventListener("change", () => {
+        draft.expiry = expIn.value;
+        syncAddState();
+      });
+      dupSel.addEventListener("change", () => {
+        draft.mergeTargetId = dupSel.value;
+        syncAddState();
+      });
+      minusBtn.addEventListener("click", () => {
+        const step = getDeductStep(draft.unit);
+        const cur = Number(draft.qty) || 0;
+        const next = roundQty(cur - step);
+        draft.qty = next >= 0.01 ? next : step;
+        qtyIn.value = String(draft.qty);
+        syncAddState();
+      });
+      plusBtn.addEventListener("click", () => {
+        const step = getDeductStep(draft.unit);
+        const cur = Number(draft.qty) || 0;
+        draft.qty = roundQty(cur + step);
+        qtyIn.value = String(draft.qty);
+        syncAddState();
+      });
+      qtyIn.addEventListener("input", () => {
+        const val = parseFloat(qtyIn.value);
+        draft.qty = Number.isFinite(val) ? roundQty(val) : NaN;
+        syncAddState();
+      });
+      chk.addEventListener("change", () => {
+        draft.checked = chk.checked;
+        card.classList.toggle("is-skipped", !draft.checked);
+        syncAddState();
+      });
+
+      body.appendChild(warnEl);
+      body.appendChild(previewEl);
+      syncAddState();
+    } else {
+      // deduct / set / remove
+      const targetSel = document.createElement("select");
+      targetSel.className = "ai-inv-field ai-inv-target-sel";
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = draft.name
+        ? `-- 請揀「${draft.name}」對應雪櫃項目 --`
+        : "-- 請揀對應雪櫃項目 --";
+      targetSel.appendChild(emptyOpt);
+
+      [...inventory].sort(compareExpiry).forEach((inv) => {
+        const opt = document.createElement("option");
+        opt.value = inv.id;
+        opt.textContent = `${inv.name} ×${inv.qty}${inv.unit || "份"}（${shelfKeyToLabel(getShelfKey(inv))}${inv.expiry ? `・${inv.expiry}${formatExpiryTag(daysUntil(inv.expiry))}` : ""}）`;
+        targetSel.appendChild(opt);
+      });
+      targetSel.value = getAiInvTargetItem(draft.targetId) ? draft.targetId : "";
+      body.appendChild(targetSel);
+
+      let minusBtn = null;
+      let plusBtn = null;
+      let qtyIn = null;
+      let unitTag = null;
+
+      if (draft.action !== "remove") {
+        const qtyRow = document.createElement("div");
+        qtyRow.className = "ai-inv-qty-row";
+
+        const opLabel = document.createElement("span");
+        opLabel.className = "ai-inv-op-label";
+        opLabel.textContent = draft.action === "deduct" ? "扣減：" : "改剩：";
+
+        const stepper = document.createElement("div");
+        stepper.className = "deduct-stepper";
+        minusBtn = document.createElement("button");
+        minusBtn.type = "button";
+        minusBtn.className = "deduct-step-btn";
+        minusBtn.textContent = "−";
+        qtyIn = document.createElement("input");
+        qtyIn.type = "number";
+        qtyIn.min = draft.action === "set" ? "0" : "0.01";
+        qtyIn.step = "any";
+        qtyIn.inputMode = "decimal";
+        qtyIn.className = "deduct-qty-input";
+        qtyIn.value = String(draft.qty);
+        plusBtn = document.createElement("button");
+        plusBtn.type = "button";
+        plusBtn.className = "deduct-step-btn";
+        plusBtn.textContent = "+";
+        stepper.appendChild(minusBtn);
+        stepper.appendChild(qtyIn);
+        stepper.appendChild(plusBtn);
+
+        unitTag = document.createElement("span");
+        unitTag.className = "deduct-unit";
+
+        qtyRow.appendChild(opLabel);
+        qtyRow.appendChild(stepper);
+        qtyRow.appendChild(unitTag);
+        body.appendChild(qtyRow);
+      }
+
+      const syncExistState = () => {
+        const target = getAiInvTargetItem(draft.targetId);
+        const unitLabel = target ? (target.unit || "份") : (draft.parsedUnit || draft.unit || "份");
+        if (unitTag) unitTag.textContent = unitLabel;
+
+        const hasUnitMismatch = Boolean(
+          target &&
+          draft.action !== "remove" &&
+          draft.parsedUnit &&
+          (target.unit || "份") !== draft.parsedUnit
+        );
+
+        if (!target) {
+          warnEl.textContent = `⚠️ 雪櫃搵唔到對應食材${draft.name ? `「${draft.name}」` : ""}，請手動揀選或取消勾選`;
+          warnEl.classList.remove("hidden");
+        } else if (hasUnitMismatch) {
+          warnEl.textContent = `⚠️ 單位唔同：庫存記「${unitLabel}」，你輸入「${draft.parsedUnit}」，請按「${unitLabel}」調整數字`;
+          warnEl.classList.remove("hidden");
+        } else {
+          warnEl.classList.add("hidden");
+        }
+
+        const v = validateAiInvDraft(draft);
+        previewEl.className = "ai-inv-preview";
+        if (!draft.checked) {
+          previewEl.textContent = "已跳過（唔會寫入）";
+        } else if (!v.ok) {
+          previewEl.textContent = `⚠️ ${v.reason}`;
+          previewEl.classList.add("is-error");
+        } else if (draft.action === "remove") {
+          previewEl.textContent = `將整格移除：${target.name} ×${target.qty} ${unitLabel}`;
+          previewEl.classList.add("is-depleted");
+        } else if (draft.action === "deduct") {
+          const cur = roundQty(Number(target.qty));
+          const after = Math.max(0, roundQty(cur - Number(draft.qty)));
+          previewEl.textContent = after <= 0
+            ? `${cur} → 0 ${unitLabel}（將用完移除）`
+            : `${cur} → ${after} ${unitLabel}`;
+          if (after <= 0) previewEl.classList.add("is-depleted");
+        } else if (draft.action === "set") {
+          const cur = roundQty(Number(target.qty));
+          const next = roundQty(Number(draft.qty));
+          previewEl.textContent = next <= 0
+            ? `${cur} → 0 ${unitLabel}（將整格移除）`
+            : `${cur} → ${next} ${unitLabel}`;
+          if (next <= 0) previewEl.classList.add("is-depleted");
+        }
+        updateAiInvApplySummary();
+      };
+
+      targetSel.addEventListener("change", () => {
+        draft.targetId = targetSel.value;
+        syncExistState();
+      });
+      if (minusBtn && plusBtn && qtyIn) {
+        minusBtn.addEventListener("click", () => {
+          const target = getAiInvTargetItem(draft.targetId);
+          const step = getDeductStep(target ? target.unit : draft.unit);
+          const cur = Number(draft.qty) || 0;
+          const next = roundQty(cur - step);
+          draft.qty = draft.action === "set" ? Math.max(0, next) : (next >= 0.01 ? next : step);
+          qtyIn.value = String(draft.qty);
+          syncExistState();
+        });
+        plusBtn.addEventListener("click", () => {
+          const target = getAiInvTargetItem(draft.targetId);
+          const step = getDeductStep(target ? target.unit : draft.unit);
+          const cur = Number(draft.qty) || 0;
+          draft.qty = roundQty(cur + step);
+          qtyIn.value = String(draft.qty);
+          syncExistState();
+        });
+        qtyIn.addEventListener("input", () => {
+          const val = parseFloat(qtyIn.value);
+          draft.qty = Number.isFinite(val) ? roundQty(val) : NaN;
+          syncExistState();
+        });
+      }
+      chk.addEventListener("change", () => {
+        draft.checked = chk.checked;
+        card.classList.toggle("is-skipped", !draft.checked);
+        syncExistState();
+      });
+
+      body.appendChild(warnEl);
+      body.appendChild(previewEl);
+      syncExistState();
+    }
+
+    card.appendChild(body);
+    aiInvList.appendChild(card);
+  });
+
+  aiInvResults.classList.remove("hidden");
+  updateAiInvApplySummary();
+}
+
+async function parseAiInventoryInput() {
+  if (!aiConfig.workerUrl) {
+    showToast("請先填妥 Cloudflare Worker 網址");
+    openAiSettingsModal();
+    return;
+  }
+  const text = aiInvInput.value.trim();
+  if (!text) {
+    showAiInvError("請先輸入買咗、用咗或者掉咗咩食材！");
+    return;
+  }
+
+  aiInvParseBtn.disabled = true;
+  aiInvParseBtn.textContent = "拆解緊…";
+  showAiInvError("");
+
+  try {
+    const data = await apiRequest("/api/ai-inventory", {
+      method: "POST",
+      body: {
+        text,
+        today: toLocalDateStr(new Date())
+      },
+      timeoutMs: 45000
+    });
+
+    const rawActions = data && data.data && Array.isArray(data.data.actions)
+      ? data.data.actions
+      : [];
+
+    if (rawActions.length === 0) {
+      aiInvDrafts = [];
+      renderAiInvDrafts();
+      showAiInvError("AI 未能從呢段文字拆出食材增減，試下寫清楚數量同動作（例如：買咗20隻雞蛋、用咗2片火腿）。");
+      return;
+    }
+
+    aiInvDrafts = rawActions.map((a) => ({
+      checked: a.action === "add" || Boolean(a.targetId),
+      action: a.action,
+      prevAction: a.action,
+      targetId: a.targetId || "",
+      mergeTargetId: "",
+      name: a.name || "",
+      qty: a.action === "remove" ? 0 : roundQty(Number(a.qty)),
+      unit: a.unit || "份",
+      parsedUnit: a.parsedUnit || "",
+      category: normalizeCategoryKey(a.category) || "蔬果/菌藥",
+      expiry: a.expiry || defaultExpiryStr()
+    }));
+
+    renderAiInvDrafts();
+  } catch (err) {
+    showAiInvError((err && err.message) || "AI 解析失敗，請稍後再試");
+  } finally {
+    aiInvParseBtn.disabled = false;
+    aiInvParseBtn.textContent = "✨ AI 拆解清單";
+  }
+}
+
+async function applyAiInventoryDrafts() {
+  const selected = aiInvDrafts.filter((d) => d.checked);
+  if (selected.length === 0) return;
+
+  const operations = [];
+  let addCount = 0;
+  let editCount = 0;
+  let removeCount = 0;
+
+  selected.forEach((d, i) => {
+    if (d.action === "add") {
+      if (d.mergeTargetId && getAiInvTargetItem(d.mergeTargetId)) {
+        operations.push({
+          type: "merge",
+          id: d.mergeTargetId,
+          qty: roundQty(d.qty),
+          expiry: d.expiry || ""
+        });
+      } else {
+        operations.push({
+          type: "add",
+          item: {
+            id: `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+            name: d.name.trim(),
+            category: d.category,
+            qty: roundQty(d.qty),
+            unit: (d.unit || "份").trim(),
+            expiry: d.expiry,
+            customEmoji: "",
+            customImg: "",
+            useBuiltInIcon: false
+          }
+        });
+      }
+      addCount++;
+    } else if (d.action === "deduct") {
+      const target = getAiInvTargetItem(d.targetId);
+      if (!target) return;
+      operations.push({ type: "deduct", id: target.id, qty: roundQty(d.qty) });
+      if (roundQty(Number(target.qty) - Number(d.qty)) <= 0) removeCount++;
+      else editCount++;
+    } else if (d.action === "set") {
+      const target = getAiInvTargetItem(d.targetId);
+      if (!target) return;
+      operations.push({ type: "set", id: target.id, qty: Math.max(0, roundQty(d.qty)) });
+      if (roundQty(d.qty) <= 0) removeCount++;
+      else editCount++;
+    } else if (d.action === "remove") {
+      operations.push({ type: "remove", id: d.targetId });
+      removeCount++;
+    }
+  });
+
+  if (operations.length === 0) return;
+
+  aiInvApplyBtn.disabled = true;
+  aiInvCancelBtn.disabled = true;
+  aiInvParseBtn.disabled = true;
+  try {
+    const data = await apiRequest("/api/items/batch", {
+      method: "POST",
+      body: { operations }
+    });
+    applyCloudState(data.state);
+
+    const parts = [];
+    if (addCount > 0) parts.push(`新增 ${addCount}`);
+    if (editCount > 0) parts.push(`調整 ${editCount}`);
+    if (removeCount > 0) parts.push(`移除 ${removeCount}`);
+    showToast(`✅ 已更新庫存（${parts.join("、")}）`);
+
+    aiInvInput.value = "";
+    aiInvDrafts = [];
+    renderAiInvDrafts();
+    closeAiInvModal();
+  } catch (err) {
+    showAiInvError((err && err.message) || "寫入庫存失敗，請稍後再試");
+  } finally {
+    aiInvCancelBtn.disabled = false;
+    aiInvParseBtn.disabled = false;
+    updateAiInvApplySummary();
+  }
+}
+
+if (openAiInvBtn) openAiInvBtn.addEventListener("click", openAiInvModal);
+if (aiInvBackdrop) aiInvBackdrop.addEventListener("click", closeAiInvModal);
+if (aiInvCloseBtn) aiInvCloseBtn.addEventListener("click", closeAiInvModal);
+if (aiInvCancelBtn) aiInvCancelBtn.addEventListener("click", closeAiInvModal);
+if (aiInvClearBtn) {
+  aiInvClearBtn.addEventListener("click", () => {
+    aiInvInput.value = "";
+    aiInvDrafts = [];
+    showAiInvError("");
+    renderAiInvDrafts();
+    aiInvInput.focus();
+  });
+}
+if (aiInvParseBtn) aiInvParseBtn.addEventListener("click", parseAiInventoryInput);
+if (aiInvApplyBtn) aiInvApplyBtn.addEventListener("click", applyAiInventoryDrafts);
 
 // 首次載入：先畫本機快取，再背景同步雲端家庭雪櫃
 renderPresetOptions();
