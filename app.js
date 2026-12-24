@@ -2313,12 +2313,43 @@ function evaluateAiRecipeCard(r, originalIndex = 0) {
   };
 }
 
+function clearAiResult() {
+  lastAiResponse = null;
+  saveLastAiResponse(null);
+  aiResultArea.innerHTML = "";
+  aiResultArea.classList.add("hidden");
+}
+
+function buildAiResultToolbar(labelText = "AI 建議（本機保留）") {
+  const bar = document.createElement("div");
+  bar.className = "ai-result-toolbar";
+
+  const label = document.createElement("span");
+  label.className = "ai-result-label";
+  label.textContent = labelText;
+
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "ai-clear-result-btn";
+  clearBtn.textContent = "✕ 清除建議";
+  clearBtn.addEventListener("click", () => {
+    clearAiResult();
+    showToast("已清除 AI 建議");
+  });
+
+  bar.appendChild(label);
+  bar.appendChild(clearBtn);
+  return bar;
+}
+
 function renderAiResponse(data) {
   aiResultArea.innerHTML = "";
   if (!data) {
     aiResultArea.classList.add("hidden");
     return;
   }
+
+  aiResultArea.appendChild(buildAiResultToolbar());
 
   const expiredBanner = buildExpiredBanner();
   if (expiredBanner) aiResultArea.appendChild(expiredBanner);
