@@ -1330,15 +1330,19 @@ function syncUnitSelect(inputEl, selectEl) {
   selectEl.value = UNIT_PRESETS.includes(val) ? val : "";
 }
 
-function bindUnitCombo(inputEl, selectEl) {
+function bindUnitCombo(inputEl, selectEl, onChange) {
   if (!inputEl || !selectEl) return;
   populateUnitSelect(selectEl);
   selectEl.addEventListener("change", () => {
     if (selectEl.value) {
       inputEl.value = selectEl.value;
+      if (typeof onChange === "function") onChange(inputEl.value);
     }
   });
-  inputEl.addEventListener("input", () => syncUnitSelect(inputEl, selectEl));
+  inputEl.addEventListener("input", () => {
+    syncUnitSelect(inputEl, selectEl);
+    if (typeof onChange === "function") onChange(inputEl.value);
+  });
   syncUnitSelect(inputEl, selectEl);
 }
 
@@ -1375,26 +1379,39 @@ function addMonthsClamped(baseDate, months) {
   return new Date(targetYear, targetMonth, Math.min(d.getDate(), lastDay));
 }
 
-function computeExpiryFromBtn(btn) {
+const EXPIRY_PRESET_OPTIONS = [
+  { label: "+2 日", days: 2 },
+  { label: "+4 日", days: 4 },
+  { label: "+1 週", days: 7 },
+  { label: "+2 週", days: 14 },
+  { label: "+1 個月", months: 1 },
+  { label: "+3 個月", months: 3 },
+  { label: "+半年", months: 6 },
+  { label: "+1 年", months: 12 }
+];
+
+function computeExpiryFromPreset(opt) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  if (btn.dataset.months !== undefined && btn.dataset.months !== "") {
-    return toLocalDateStr(addMonthsClamped(today, Number(btn.dataset.months)));
+  if (opt && opt.months !== undefined && opt.months !== "") {
+    return toLocalDateStr(addMonthsClamped(today, Number(opt.months)));
   }
-  const days = Number(btn.dataset.days) || 0;
+  const days = Number(opt && opt.days) || 0;
   return toLocalDateStr(addDays(today, days));
+}
+
+function computeExpiryFromBtn(btn) {
+  return computeExpiryFromPreset(btn ? btn.dataset : null);
 }
 
 function formatExpiryTriggerLabel(dateStr) {
   if (!dateStr) return "📅 選擇到期日";
   let hint = "";
-  const matchedBtn = expiryPresets
-    ? [...expiryPresets.querySelectorAll(".expiry-preset-btn")].find(
-        (btn) => btn.dataset.months !== undefined && btn.dataset.months !== "" && computeExpiryFromBtn(btn) === dateStr
-      )
-    : null;
-  if (matchedBtn) {
-    const months = Number(matchedBtn.dataset.months);
+  const matchedMonthPreset = EXPIRY_PRESET_OPTIONS.find(
+    (opt) => opt.months !== undefined && computeExpiryFromPreset(opt) === dateStr
+  );
+  if (matchedMonthPreset) {
+    const months = Number(matchedMonthPreset.months);
     if (Number.isFinite(months) && months > 0) {
       hint = months % 12 === 0 ? `${months / 12} 年後` : `${months} 個月後`;
     }
@@ -3986,6 +4003,34 @@ function updateAiInvApplySummary() {
   }
 }
 
+function closeAllAiInvExpiryPickers(exceptCombo = null) {
+  if (!aiInvList) return;
+  aiInvList.querySelectorAll(".ai-inv-expiry-combo").forEach((combo) => {
+    if (exceptCombo && combo === exceptCombo) return;
+    const panel = combo.querySelector(".expiry-picker-panel");
+    const btn = combo.querySelector(".expiry-trigger-btn");
+    const badge = combo.querySelector(".expiry-trigger-badge");
+    if (panel) panel.classList.add("hidden");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    if (badge) badge.textContent = "▾";
+  });
+}
+
+document.addEventListener("click", (e) => {
+  if (!aiInvList) return;
+  aiInvList.querySelectorAll(".ai-inv-expiry-combo").forEach((combo) => {
+    const panel = combo.querySelector(".expiry-picker-panel");
+    if (!panel || panel.classList.contains("hidden")) return;
+    if (!combo.contains(e.target)) {
+      const btn = combo.querySelector(".expiry-trigger-btn");
+      const badge = combo.querySelector(".expiry-trigger-badge");
+      panel.classList.add("hidden");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+      if (badge) badge.textContent = "▾";
+    }
+  });
+});
+
 function renderAiInvDrafts() {
   aiInvList.innerHTML = "";
   if (aiInvDrafts.length === 0) {
@@ -4100,21 +4145,101 @@ function renderAiInvDrafts() {
       stepper.appendChild(qtyIn);
       stepper.appendChild(plusBtn);
 
+      const unitCombo = document.createElement("div");
+      unitCombo.className = "unit-combo ai-inv-unit-combo";
       const unitIn = document.createElement("input");
       unitIn.type = "text";
       unitIn.className = "ai-inv-unit-input";
       unitIn.value = draft.unit || "份";
       unitIn.placeholder = "單位";
-
-      const expIn = document.createElement("input");
-      expIn.type = "date";
-      expIn.className = "ai-inv-field ai-inv-date";
-      expIn.value = draft.expiry || defaultExpiryStr();
+      unitIn.setAttribute("aria-label", "單位");
+      const unitSelectWrap = document.createElement("div");
+      unitSelectWrap.className = "unit-select-wrap";
+      const unitArrow = document.createElement("span");
+      unitArrow.className = "unit-select-arrow";
+      unitArrow.setAttribute("aria-hidden", "true");
+      unitArrow.textContent = "▾";
+      const unitPresetSel = document.createElement("select");
+      unitPresetSel.className = "unit-preset-select";
+      unitPresetSel.setAttribute("aria-label", "選擇常用單位");
+      unitSelectWrap.appendChild(unitArrow);
+      unitSelectWrap.appendChild(unitPresetSel);
+      unitCombo.appendChild(unitIn);
+      unitCombo.appendChild(unitSelectWrap);
 
       row2.appendChild(stepper);
-      row2.appendChild(unitIn);
-      row2.appendChild(expIn);
+      row2.appendChild(unitCombo);
       body.appendChild(row2);
+
+      // 到期日下拉 Preset ＋ 自訂日期
+      const expCombo = document.createElement("div");
+      expCombo.className = "expiry-combo ai-inv-expiry-combo";
+      const expPanelId = `ai-inv-exp-panel-${idx}`;
+      const expInputId = `ai-inv-exp-input-${idx}`;
+
+      const expTriggerBtn = document.createElement("button");
+      expTriggerBtn.type = "button";
+      expTriggerBtn.className = "expiry-trigger-btn";
+      expTriggerBtn.setAttribute("aria-expanded", "false");
+      expTriggerBtn.setAttribute("aria-controls", expPanelId);
+      const expTriggerText = document.createElement("span");
+      const expTriggerBadge = document.createElement("span");
+      expTriggerBadge.className = "expiry-trigger-badge";
+      expTriggerBadge.setAttribute("aria-hidden", "true");
+      expTriggerBadge.textContent = "▾";
+      expTriggerBtn.appendChild(expTriggerText);
+      expTriggerBtn.appendChild(expTriggerBadge);
+
+      const expPanel = document.createElement("div");
+      expPanel.id = expPanelId;
+      expPanel.className = "expiry-picker-panel hidden";
+
+      const expPresetsWrap = document.createElement("div");
+      expPresetsWrap.className = "expiry-presets";
+      const expPresetBtns = EXPIRY_PRESET_OPTIONS.map((opt) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "expiry-preset-btn";
+        b.textContent = opt.label;
+        expPresetsWrap.appendChild(b);
+        return { btn: b, opt };
+      });
+
+      const expCustomRow = document.createElement("div");
+      expCustomRow.className = "expiry-custom-row";
+      const expCustomLabel = document.createElement("label");
+      expCustomLabel.className = "expiry-custom-label";
+      expCustomLabel.htmlFor = expInputId;
+      expCustomLabel.textContent = "🗓️ 自訂日期";
+      const expIn = document.createElement("input");
+      expIn.type = "date";
+      expIn.id = expInputId;
+      expIn.className = "ai-inv-field ai-inv-date";
+      expIn.value = draft.expiry || defaultExpiryStr();
+      expCustomRow.appendChild(expCustomLabel);
+      expCustomRow.appendChild(expIn);
+
+      expPanel.appendChild(expPresetsWrap);
+      expPanel.appendChild(expCustomRow);
+      expCombo.appendChild(expTriggerBtn);
+      expCombo.appendChild(expPanel);
+      body.appendChild(expCombo);
+
+      const setExpPanelOpen = (open) => {
+        const isOpen = Boolean(open);
+        if (isOpen) closeAllAiInvExpiryPickers(expCombo);
+        expPanel.classList.toggle("hidden", !isOpen);
+        expTriggerBtn.setAttribute("aria-expanded", String(isOpen));
+        expTriggerBadge.textContent = isOpen ? "▴" : "▾";
+      };
+
+      const syncExpUI = () => {
+        const currentVal = expIn.value;
+        expPresetBtns.forEach(({ btn, opt }) => {
+          btn.classList.toggle("active", Boolean(currentVal && computeExpiryFromPreset(opt) === currentVal));
+        });
+        expTriggerText.textContent = formatExpiryTriggerLabel(currentVal);
+      };
 
       const dupWrap = document.createElement("div");
       dupWrap.className = "ai-inv-dup-wrap";
@@ -4177,14 +4302,31 @@ function renderAiInvDrafts() {
         draft.category = catSel.value;
         syncAddState();
       });
-      unitIn.addEventListener("input", () => {
+      bindUnitCombo(unitIn, unitPresetSel, () => {
         draft.unit = unitIn.value.trim() || "份";
         syncAddState();
       });
-      expIn.addEventListener("change", () => {
-        draft.expiry = expIn.value;
-        syncAddState();
+      expTriggerBtn.addEventListener("click", () => {
+        setExpPanelOpen(expPanel.classList.contains("hidden"));
       });
+      expPresetBtns.forEach(({ btn, opt }) => {
+        btn.addEventListener("click", () => {
+          const nextDate = computeExpiryFromPreset(opt);
+          expIn.value = nextDate;
+          draft.expiry = nextDate;
+          syncExpUI();
+          setExpPanelOpen(false);
+          syncAddState();
+        });
+      });
+      const onExpChange = () => {
+        draft.expiry = expIn.value;
+        syncExpUI();
+        syncAddState();
+      };
+      expIn.addEventListener("input", onExpChange);
+      expIn.addEventListener("change", onExpChange);
+      syncExpUI();
       dupSel.addEventListener("change", () => {
         draft.mergeTargetId = dupSel.value;
         syncAddState();
@@ -4212,6 +4354,7 @@ function renderAiInvDrafts() {
       chk.addEventListener("change", () => {
         draft.checked = chk.checked;
         card.classList.toggle("is-skipped", !draft.checked);
+        if (!draft.checked) setExpPanelOpen(false);
         syncAddState();
       });
 
