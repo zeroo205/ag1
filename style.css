@@ -2308,20 +2308,71 @@ body.modal-open {
   color: #5d5349;
 }
 
-.ai-inv-unit-input {
-  width: 54px;
+.ai-inv-unit-combo {
+  flex: 1 1 88px;
+  width: auto;
+  min-width: 84px;
+  max-width: 132px;
+}
+
+.ai-inv-unit-combo .ai-inv-unit-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: 28px;
   box-sizing: border-box;
-  border: 1px solid #d7cfc2;
-  border-radius: 8px;
-  padding: 6px 6px;
+  border: 1px solid #cbd5e1;
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+  padding: 0 6px;
   font-size: 13px;
   text-align: center;
   background: #fff;
+  color: #2f2822;
 }
 
-.ai-inv-date {
-  flex: 1;
-  min-width: 126px;
+.ai-inv-unit-combo .unit-select-wrap {
+  flex: 0 0 30px;
+  height: 28px;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.ai-inv-expiry-combo {
+  gap: 6px;
+}
+
+.ai-inv-expiry-combo .expiry-trigger-btn {
+  padding: 6px 10px;
+  border: 1px solid #d7cfc2;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f2822;
+  background: #fff;
+}
+
+.ai-inv-expiry-combo .expiry-picker-panel {
+  padding: 8px;
+  gap: 8px;
+  border-radius: 10px;
+}
+
+.ai-inv-expiry-combo .expiry-preset-btn {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.ai-inv-expiry-combo .expiry-custom-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5d5349;
+}
+
+.ai-inv-expiry-combo .ai-inv-date {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
 .ai-inv-target-sel {
